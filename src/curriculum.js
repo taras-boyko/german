@@ -1,4 +1,4 @@
-import { counted, legacySequenceAliases } from "./catalog.js";
+import { counted } from "./catalog.js";
 import { standaloneOccurrence } from "./evaluation.js";
 import { PASS_SIZE, RECENT_VARIANT_LIMIT, dateKey, lessonStateFrom, sessionKey, stableHash } from "./state.js";
 
@@ -120,8 +120,7 @@ export function samplePass(state, lessonId, stage) {
 export function stageIsComplete(state, lessonId, stage) {
   const lesson = lessonStateFrom(state, lessonId);
   const completed = stage.mode === "input" ? lesson.masteredPractice : lesson.completedLearn;
-  const legacy = legacySequenceAliases[lessonId]?.[stage.progressId];
-  return completed.includes(stage.id) || completed.includes(stage.progressId) || Boolean(legacy?.every(id => completed.includes(id)));
+  return completed.includes(stage.id) || completed.includes(stage.progressId);
 }
 
 export function stageCoverage(state, lessonId, stage) {

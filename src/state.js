@@ -1,8 +1,9 @@
 export const STATE_VERSION = 5;
 export const PASS_SIZE = 7;
 export const RECENT_VARIANT_LIMIT = 1000;
+export const RESOLVED_COMPLETION_LIMIT = 200;
+export const SUSPENDED_TOMBSTONE_LIMIT = 64;
 export const STATE_STORAGE_KEY = "german-learning-state-v5";
-export const PREVIOUS_STATE_STORAGE_KEYS = ["german-learning-state-v4", "german-learning-state-v3"];
 export const DEVICE_STORAGE_KEY = "german-learning-device-id";
 export const WRITER_STORAGE_KEY = "german-learning-writer-id";
 export const HISTORY_ENDPOINT = "/api/lesson-history";
@@ -24,6 +25,57 @@ export function emptyState() {
     baseline: { lessons: {}, activityByDate: {} },
     deviceContributions: {}
   };
+}
+
+export function parseTimestamp(value) {
+  if (typeof value !== "string" || !value.trim()) return null;
+  const ms = Date.parse(/(?:[zZ]|[+-]\d{2}:?\d{2})$/.test(value) ? value : `${value}Z`);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+function compareText(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+export function compareTimestamps(a, b) {
+  const aMs = parseTimestamp(a);
+  const bMs = parseTimestamp(b);
+  if ((aMs === null) !== (bMs === null)) return aMs === null ? -1 : 1;
+  if (aMs !== bMs) return aMs - bMs;
+  return compareText(String(a ?? ""), String(b ?? ""));
+}
+
+export function isNewerTimestamp(candidate, current) {
+  const candidateMs = parseTimestamp(candidate);
+  if (candidateMs === null) return false;
+  const currentMs = parseTimestamp(current);
+  return currentMs === null || candidateMs > currentMs;
+}
+
+function newestKeys(entries, limit) {
+  return new Set(entries
+    .sort(([aKey, aTime], [bKey, bTime]) => compareTimestamps(bTime, aTime) || compareText(bKey, aKey))
+    .slice(0, limit)
+    .map(([key]) => key));
+}
+
+export function pruneHistory(state) {
+  const resolved = Object.entries(state.resolvedCompletions);
+  if (resolved.length > RESOLVED_COMPLETION_LIMIT) {
+    const keep = newestKeys(resolved, RESOLVED_COMPLETION_LIMIT);
+    Object.keys(state.resolvedCompletions).forEach(id => {
+      if (!keep.has(id)) delete state.resolvedCompletions[id];
+    });
+  }
+  const tombstones = Object.entries(state.suspendedSessions)
+    .filter(([, entry]) => entry.session === null)
+    .map(([key, entry]) => [key, entry.updatedAt]);
+  if (tombstones.length > SUSPENDED_TOMBSTONE_LIMIT) {
+    const keep = newestKeys(tombstones, SUSPENDED_TOMBSTONE_LIMIT);
+    tombstones.forEach(([key]) => {
+      if (!keep.has(key)) delete state.suspendedSessions[key];
+    });
+  }
 }
 
 export function stableHash(value) {
@@ -73,32 +125,16 @@ export function lessonStateFrom(state, lessonId) {
   return state.lessons[lessonId];
 }
 
-export function populateBaseline(state) {
-  Object.entries(state.lessons).forEach(([lessonId, lesson]) => {
-    state.baseline.lessons[lessonId] = {
-      attempts: lesson.attempts,
-      firstAttempts: lesson.firstAttempts,
-      firstAttemptCorrect: lesson.firstAttemptCorrect
-    };
-  });
-  Object.entries(state.activityByDate).forEach(([date, stats]) => {
-    state.baseline.activityByDate[date] = { ...stats };
-  });
-  return state;
-}
-
 export function reconcilePendingCompletions(state) {
-  Object.entries(state.pendingCompletions).forEach(([id, completion]) => {
-    if (Date.parse(state.resolvedCompletions[id] || "") >= Date.parse(completion.completedAt || "")) {
-      delete state.pendingCompletions[id];
-    }
+  Object.keys(state.pendingCompletions).forEach(id => {
+    if (id in state.resolvedCompletions) delete state.pendingCompletions[id];
   });
-  const pending = Object.values(state.pendingCompletions).sort((a, b) => Date.parse(b.completedAt || "") - Date.parse(a.completedAt || ""))[0] || null;
-  state.pendingCompletion = pending;
+  state.pendingCompletion = Object.values(state.pendingCompletions)
+    .sort((a, b) => compareTimestamps(b.completedAt, a.completedAt) || compareText(b.id, a.id))[0] || null;
   const timestamps = [
     ...Object.values(state.pendingCompletions).map(completion => completion.completedAt),
     ...Object.values(state.resolvedCompletions)
-  ].filter(Boolean).sort((a, b) => Date.parse(a) - Date.parse(b));
+  ].filter(Boolean).sort(compareTimestamps);
   state.pendingCompletionUpdatedAt = timestamps.at(-1) || null;
 }
 
@@ -134,60 +170,17 @@ export function recalculateCounters(state) {
   });
 }
 
-export function migrateVersionTwoState(value) {
-  const state = emptyState();
-  Object.entries(value.lessons || {}).forEach(([lessonId, lesson]) => {
-    state.lessons[lessonId] = normalizeLessonState({
-      attempts: lesson.attempts,
-      firstAttempts: lesson.attempts,
-      firstAttemptCorrect: lesson.correct,
-      lastPracticedAt: lesson.lastPracticed,
-      completedLearn: value.completedStages?.[lessonId] || []
-    });
-  });
-  Object.entries(value.activity?.days || {}).forEach(([date, attempts]) => {
-    state.activityByDate[date] = { attempts: Number(attempts) || 0, mastered: 0 };
-  });
-  return populateBaseline(state);
-}
-
-export function migrateLegacyState(storage) {
-  const state = emptyState();
-  const activity = JSON.parse(storage.getItem("german-wfragen-activity-v1") || "null");
-  const lessonActivity = JSON.parse(storage.getItem("german-lesson-activity-v1") || "null");
-  const progress = JSON.parse(storage.getItem("german-progressive-lesson-path-v1") || "null");
-  Object.entries(lessonActivity?.lessons || {}).forEach(([lessonId, lesson]) => {
-    state.lessons[lessonId] = normalizeLessonState({
-      attempts: lesson.attempts,
-      firstAttempts: lesson.attempts,
-      firstAttemptCorrect: lesson.correct,
-      lastPracticedAt: lesson.lastPracticed
-    });
-  });
-  Object.entries(progress?.completedStages || {}).forEach(([lessonId, stages]) => {
-    const lesson = state.lessons[lessonId] || normalizeLessonState();
-    lesson.completedLearn = uniqueStrings(stages);
-    state.lessons[lessonId] = lesson;
-  });
-  Object.entries(activity?.days || {}).forEach(([date, attempts]) => {
-    state.activityByDate[date] = { attempts: Number(attempts) || 0, mastered: 0 };
-  });
-  return populateBaseline(state);
-}
-
 export function normalizeState(value) {
-  if (!value || typeof value !== "object") return emptyState();
-  if (Number(value.version) > STATE_VERSION) {
-    throw new Error(`Learning state version ${value.version} is newer than this app supports.`);
+  if (!value || typeof value !== "object" || value.version !== STATE_VERSION) {
+    throw new Error(`Learning state version ${value?.version} is not supported.`);
   }
-  if (value.version === 2) return migrateVersionTwoState(value);
   const state = emptyState();
   Object.entries(value.lessons || {}).forEach(([lessonId, lesson]) => {
     state.lessons[lessonId] = normalizeLessonState(lesson);
   });
   state.activeSession = value.activeSession && typeof value.activeSession === "object" ? value.activeSession : null;
   Object.entries(value.suspendedSessions || {}).forEach(([key, entry]) => {
-    if (entry && typeof entry === "object" && typeof entry.updatedAt === "string") {
+    if (entry && typeof entry === "object" && typeof entry.updatedAt === "string" && entry.updatedAt) {
       state.suspendedSessions[key] = {
         session: entry.session && typeof entry.session === "object" ? entry.session : null,
         updatedAt: entry.updatedAt
@@ -213,17 +206,11 @@ export function normalizeState(value) {
   Object.entries(value.resolvedCompletions || {}).forEach(([id, resolvedAt]) => {
     if (typeof resolvedAt === "string") state.resolvedCompletions[id] = resolvedAt;
   });
-  const legacyPending = value.pendingCompletion;
-  if (legacyPending?.lessonId) {
-    const id = legacyPending.id || `${legacyPending.lessonId}:${legacyPending.sequenceId}:${legacyPending.completedAt}`;
-    state.pendingCompletions[id] = { ...legacyPending, id };
-  } else if (legacyPending?.resolvedId && typeof legacyPending.resolvedAt === "string") {
-    state.resolvedCompletions[legacyPending.resolvedId] = legacyPending.resolvedAt;
-  }
   state.activeSessionUpdatedAt = typeof value.activeSessionUpdatedAt === "string"
     ? value.activeSessionUpdatedAt
     : value.activeSession?.updatedAt || null;
   reconcilePendingCompletions(state);
+  pruneHistory(state);
   if (value.baseline && typeof value.baseline === "object") {
     Object.entries(value.baseline.lessons || {}).forEach(([lessonId, stats]) => {
       state.baseline.lessons[lessonId] = normalizeContribution(stats);
@@ -269,7 +256,7 @@ export function mergeState(local, disk) {
         localLesson[field][sequenceId] = [...new Set([...(localLesson[field][sequenceId] || []), ...targets])];
       });
     }
-    if (diskLesson.lastPracticedAt && (!localLesson.lastPracticedAt || Date.parse(diskLesson.lastPracticedAt) > Date.parse(localLesson.lastPracticedAt))) {
+    if (isNewerTimestamp(diskLesson.lastPracticedAt, localLesson.lastPracticedAt)) {
       localLesson.lastPracticedAt = diskLesson.lastPracticedAt;
       localLesson.dueAt = diskLesson.dueAt;
     }
@@ -314,17 +301,15 @@ export function mergeState(local, disk) {
   });
   Object.entries(disk.lastPasses || {}).forEach(([sequenceId, lastPass]) => {
     const current = merged.lastPasses[sequenceId];
-    if (!current || Date.parse(lastPass.updatedAt) > Date.parse(current.updatedAt)) merged.lastPasses[sequenceId] = lastPass;
+    if (!current || isNewerTimestamp(lastPass.updatedAt, current.updatedAt)) merged.lastPasses[sequenceId] = lastPass;
   });
-  const localUpdated = Date.parse(merged.activeSessionUpdatedAt || "") || 0;
-  const diskUpdated = Date.parse(disk.activeSessionUpdatedAt || "") || 0;
-  if (diskUpdated > localUpdated) {
+  if (isNewerTimestamp(disk.activeSessionUpdatedAt, merged.activeSessionUpdatedAt)) {
     merged.activeSession = disk.activeSession;
     merged.activeSessionUpdatedAt = disk.activeSessionUpdatedAt;
   }
   Object.entries(disk.suspendedSessions || {}).forEach(([key, entry]) => {
     const current = merged.suspendedSessions[key];
-    if (!current || Date.parse(entry.updatedAt) > Date.parse(current.updatedAt)) merged.suspendedSessions[key] = entry;
+    if (!current || isNewerTimestamp(entry.updatedAt, current.updatedAt)) merged.suspendedSessions[key] = entry;
   });
   const activeKey = merged.activeSession && sessionKey(merged.activeSession.lessonId, merged.activeSession.sequenceId);
   if (activeKey && merged.suspendedSessions[activeKey]?.session) {
@@ -332,33 +317,31 @@ export function mergeState(local, disk) {
   }
   Object.entries(disk.pendingCompletions || {}).forEach(([id, completion]) => {
     const current = merged.pendingCompletions[id];
-    if (!current || Date.parse(completion.completedAt || "") > Date.parse(current.completedAt || "")) {
+    if (!current || isNewerTimestamp(completion.completedAt, current.completedAt)) {
       merged.pendingCompletions[id] = completion;
     }
   });
   Object.entries(disk.resolvedCompletions || {}).forEach(([id, resolvedAt]) => {
     const current = merged.resolvedCompletions[id];
-    if (!current || Date.parse(resolvedAt) > Date.parse(current)) merged.resolvedCompletions[id] = resolvedAt;
+    if (!current || isNewerTimestamp(resolvedAt, current)) merged.resolvedCompletions[id] = resolvedAt;
   });
   reconcilePendingCompletions(merged);
+  pruneHistory(merged);
   recalculateCounters(merged);
   return merged;
 }
 
 export function loadLocalState(storage, logger = console) {
   try {
-    const raw = [STATE_STORAGE_KEY, ...PREVIOUS_STATE_STORAGE_KEYS].map(key => storage.getItem(key)).find(Boolean);
-    const saved = JSON.parse(raw || "null");
-    if (Number(saved?.version) > STATE_VERSION) {
+    const saved = JSON.parse(storage.getItem(STATE_STORAGE_KEY) || "null");
+    if (saved === null) return { state: emptyState(), compatibilityError: "" };
+    if (saved?.version !== STATE_VERSION) {
       return {
         state: emptyState(),
-        compatibilityError: `Збережений на пристрої прогрес має версію ${saved.version}, яку цей застосунок не може безпечно змінити. Оновіть застосунок перед навчанням.`
+        compatibilityError: `Збережений на пристрої прогрес має непідтримувану версію ${saved?.version ?? "невідома"}. Цей застосунок працює лише з версією ${STATE_VERSION}, тому прогрес доступний тільки для перегляду й не буде змінений.`
       };
     }
-    return {
-      state: Number(saved?.version) >= 2 ? normalizeState(saved) : migrateLegacyState(storage),
-      compatibilityError: ""
-    };
+    return { state: normalizeState(saved), compatibilityError: "" };
   } catch (error) {
     logger.error("Could not restore local learning state.", error);
     return { state: emptyState(), compatibilityError: "" };

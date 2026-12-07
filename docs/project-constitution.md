@@ -531,9 +531,22 @@ Use one versioned logical progress model even if local and disk adapters differ:
   cumulative counters. Do not use a global "larger total wins" merge: merge monotonic
   per-writer contributions independently so concurrent tabs or devices cannot erase
   activity. A writer ID combines a stable device ID with a tab/session ID.
-- Date boundaries use the learner's local date; timestamps use ISO 8601 UTC.
-- Schema changes require a version bump, validation, and an idempotent migration.
-  Preserve unknown/newer data rather than silently resetting it.
+- Date boundaries use the learner's local date; timestamps use ISO 8601 UTC. Both
+  engines parse a timestamp without an offset as UTC and order timestamps the same
+  way: valid before invalid or empty, then by instant, then by raw text.
+- Persistence accepts only schema version 5. There are no automatic migrations from
+  earlier versions. Local or disk progress with any other version, or none, puts the
+  app in a read-only lock: the learner sees the version, nothing is written, and the
+  server answers `409 Conflict` to saves while its disk file is unsupported. A save
+  whose own payload is not version 5 is rejected with `400 Bad Request`. A future
+  schema change requires a version bump, validation, and an explicit migration in the
+  same change.
+- A pending completion is removed as soon as its ID appears in `resolvedCompletions`,
+  whatever either timestamp says, so device clock skew cannot revive it.
+- History tombstones are bounded the same way in the client and the server, on every
+  normalize and merge: keep the newest 200 `resolvedCompletions` by (timestamp, ID)
+  and the newest 64 `null` suspended-session tombstones by (`updatedAt`, key). Active
+  suspended sessions are never pruned.
 - Completed stages without recorded targets are backfilled once with all of their
   targets. This is a data-only migration, so it needs no version bump; targets added
   later are never backfilled.

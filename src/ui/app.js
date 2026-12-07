@@ -141,6 +141,13 @@ export function createApp({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(learningState)
       });
+      if (response.status === 409) {
+        compatibilityError = `Прогрес на диску має непідтримувану версію. Цей застосунок працює лише з версією ${STATE_VERSION}, тому сервер дозволяє тільки перегляд; дані на диску не змінено.`;
+        showPersistenceError(compatibilityError);
+        win.clearTimeout?.(syncTimer);
+        syncTimer = 0;
+        return;
+      }
       if (!response.ok) throw new Error(`History save failed with ${response.status}.`);
       syncFailureCount = 0;
       $("sync-status").hidden = true;
@@ -163,8 +170,8 @@ export function createApp({
       const response = await fetchFn(HISTORY_ENDPOINT);
       if (!response.ok) throw new Error(`History request failed with ${response.status}.`);
       const payload = await response.json();
-      if (Number(payload.version) > STATE_VERSION) {
-        compatibilityError = `Прогрес на диску має версію ${payload.version}, яку цей застосунок не може безпечно змінити. Оновіть застосунок перед навчанням.`;
+      if (payload?.version !== STATE_VERSION) {
+        compatibilityError = `Прогрес на диску має непідтримувану версію ${payload?.version ?? "невідома"}. Цей застосунок працює лише з версією ${STATE_VERSION}, тому прогрес доступний тільки для перегляду й не буде змінений.`;
         showPersistenceError(compatibilityError);
         return;
       }
@@ -563,7 +570,7 @@ export function createApp({
   function next() {
     const result = session.advanceCard();
     if (result.action === "blocked") return;
-    if (result.action === "moved" || result.action === "retry") {
+    if (result.action === "moved" || result.action === "retry" || result.action === "restarted") {
       $("verification-feedback").textContent = "";
       $("verification-feedback").className = "verification-feedback";
       render(session.isPractice() ? "verification-input" : "continue-button");

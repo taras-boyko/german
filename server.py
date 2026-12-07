@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import copy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 import posixpath
 import threading
@@ -17,56 +17,75 @@ from urllib.parse import unquote, urlparse
 ROOT = Path(__file__).resolve().parent
 HISTORY_PATH = ROOT / "data" / "lesson-history.json"
 MAX_HISTORY_BYTES = 1_000_000
+HISTORY_VERSION = 5
 RECENT_VARIANT_LIMIT = 1000
+RESOLVED_COMPLETION_LIMIT = 200
+SUSPENDED_TOMBSTONE_LIMIT = 64
+EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 ALLOWED_STATIC_FILES = frozenset(
     {"/", "/index.html", "/styles.css", "/lesson-journey.css"}
 )
 ALLOWED_STATIC_PREFIXES = ("/src/", "/assets/")
 
 
-def parse_timestamp(value: object) -> float | None:
-    if not isinstance(value, str) or not value:
+def parse_timestamp(value: object) -> int | None:
+    if not isinstance(value, str) or not value.strip():
         return None
-    normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+    normalized = value[:-1] + "+00:00" if value[-1] in "Zz" else value
     try:
         parsed = datetime.fromisoformat(normalized)
     except ValueError:
         return None
     if parsed.tzinfo is None:
         parsed = parsed.replace(tzinfo=timezone.utc)
-    return parsed.timestamp()
+    return (parsed - EPOCH) // timedelta(milliseconds=1)
+
+
+def timestamp_sort_key(value: object) -> tuple[int, int, str]:
+    text = "" if value is None else str(value)
+    parsed = parse_timestamp(value)
+    if parsed is None:
+        return (0, 0, text)
+    return (1, parsed, text)
 
 
 def is_newer_timestamp(incoming: object, current: object) -> bool:
-    if not isinstance(incoming, str) or not incoming:
+    incoming_ms = parse_timestamp(incoming)
+    if incoming_ms is None:
         return False
-    if not isinstance(current, str) or not current:
-        return True
-    incoming_ts = parse_timestamp(incoming)
-    current_ts = parse_timestamp(current)
-    if incoming_ts is not None and current_ts is not None:
-        return incoming_ts > current_ts
-    return incoming > current
+    current_ms = parse_timestamp(current)
+    return current_ms is None or incoming_ms > current_ms
 
 
-def is_at_least_timestamp(first: object, second: object) -> bool:
-    if not isinstance(first, str) or not first:
-        return False
-    if not isinstance(second, str) or not second:
-        return True
-    first_ts = parse_timestamp(first)
-    second_ts = parse_timestamp(second)
-    if first_ts is not None and second_ts is not None:
-        return first_ts >= second_ts
-    return first >= second
+def newest_keys(entries: list[tuple[str, object]], limit: int) -> set[str]:
+    ranked = sorted(
+        entries,
+        key=lambda entry: (timestamp_sort_key(entry[1]), entry[0]),
+        reverse=True,
+    )
+    return {key for key, _ in ranked[:limit]}
 
 
-def timestamp_sort_key(value: object) -> tuple[int, float, str]:
-    text = str(value or "")
-    parsed = parse_timestamp(text)
-    if parsed is not None:
-        return (1, parsed, text)
-    return (0, 0.0, text)
+def prune_history(history: dict[str, object]) -> None:
+    resolved = history["resolvedCompletions"]
+    if len(resolved) > RESOLVED_COMPLETION_LIMIT:
+        keep = newest_keys(list(resolved.items()), RESOLVED_COMPLETION_LIMIT)
+        history["resolvedCompletions"] = {
+            key: value for key, value in resolved.items() if key in keep
+        }
+    sessions = history["suspendedSessions"]
+    tombstones = [
+        (key, entry["updatedAt"])
+        for key, entry in sessions.items()
+        if entry["session"] is None
+    ]
+    if len(tombstones) > SUSPENDED_TOMBSTONE_LIMIT:
+        keep = newest_keys(tombstones, SUSPENDED_TOMBSTONE_LIMIT)
+        history["suspendedSessions"] = {
+            key: entry
+            for key, entry in sessions.items()
+            if entry["session"] is not None or key in keep
+        }
 
 
 def is_allowed_static_path(raw_path: str) -> bool:
@@ -90,7 +109,7 @@ class UnsupportedHistoryVersion(ValueError):
 
 def empty_history() -> dict[str, object]:
     return {
-        "version": 5,
+        "version": HISTORY_VERSION,
         "lessons": {},
         "activeSession": None,
         "activeSessionUpdatedAt": None,
@@ -109,24 +128,12 @@ def empty_history() -> dict[str, object]:
 
 def normalize_history(value: object) -> dict[str, object]:
     if not isinstance(value, dict):
-        raise ValueError("History must be an object.")
+        raise UnsupportedHistoryVersion("History must be an object.")
     version = value.get("version")
-    if isinstance(version, int) and version > 5:
-        raise UnsupportedHistoryVersion(
-            f"History version {version!r} is newer or unsupported."
-        )
+    if isinstance(version, bool) or version != HISTORY_VERSION:
+        raise UnsupportedHistoryVersion(f"History version {version!r} is not supported.")
     if not isinstance(value.get("lessons"), dict):
         raise ValueError("History must contain a lessons object.")
-
-    if version == 2:
-        return migrate_version_two(value)
-    if version in (3, 4):
-        value = {**value, "version": 5}
-        version = 5
-    if version != 5:
-        raise UnsupportedHistoryVersion(
-            f"History version {version!r} is newer or unsupported."
-        )
 
     lessons: dict[str, dict[str, object]] = {}
     for lesson_id, lesson in value["lessons"].items():
@@ -171,29 +178,12 @@ def normalize_history(value: object) -> dict[str, object]:
     if active_session is not None and not isinstance(active_session, dict):
         raise ValueError("Active session must be an object or null.")
     suspended_sessions = normalize_suspended_sessions(value.get("suspendedSessions", {}))
-    legacy_pending = value.get("pendingCompletion")
-    if legacy_pending is not None and not isinstance(legacy_pending, dict):
-        raise ValueError("Pending completion must be an object or null.")
     pending_completions = normalize_pending_completions(
         value.get("pendingCompletions", {})
     )
     resolved_completions = normalize_resolved_completions(
         value.get("resolvedCompletions", {})
     )
-    if isinstance(legacy_pending, dict) and legacy_pending.get("lessonId"):
-        completion_id = legacy_pending.get("id") or (
-            f"{legacy_pending.get('lessonId')}:"
-            f"{legacy_pending.get('sequenceId')}:"
-            f"{legacy_pending.get('completedAt')}"
-        )
-        pending_completions[completion_id] = {
-            **legacy_pending,
-            "id": completion_id,
-        }
-    elif isinstance(legacy_pending, dict) and legacy_pending.get("resolvedId"):
-        resolved_at = optional_string(legacy_pending.get("resolvedAt"))
-        if resolved_at:
-            resolved_completions[legacy_pending["resolvedId"]] = resolved_at
     pending_completion, pending_completion_updated_at = reconcile_pending_completions(
         pending_completions, resolved_completions
     )
@@ -227,7 +217,7 @@ def normalize_history(value: object) -> dict[str, object]:
     }
 
     history = {
-        "version": 5,
+        "version": HISTORY_VERSION,
         "lessons": lessons,
         "activeSession": active_session,
         "activeSessionUpdatedAt": active_session_updated_at,
@@ -242,6 +232,7 @@ def normalize_history(value: object) -> dict[str, object]:
         "baseline": baseline,
         "deviceContributions": normalized_contributions,
     }
+    prune_history(history)
     recalculate_counters(history)
     return history
 
@@ -322,19 +313,24 @@ def normalize_resolved_completions(value: object) -> dict[str, str]:
 def reconcile_pending_completions(
     pending: dict[str, dict[str, object]], resolved: dict[str, str]
 ) -> tuple[dict[str, object] | None, str | None]:
-    for completion_id, completion in list(pending.items()):
-        if is_at_least_timestamp(
-            resolved.get(completion_id), completion.get("completedAt")
-        ):
+    for completion_id in list(pending):
+        if completion_id in resolved:
             del pending[completion_id]
     current = max(
         pending.values(),
-        key=lambda completion: timestamp_sort_key(completion["completedAt"]),
+        key=lambda completion: (
+            timestamp_sort_key(completion["completedAt"]),
+            completion["id"],
+        ),
         default=None,
     )
     timestamps = [
-        *[str(completion["completedAt"]) for completion in pending.values()],
-        *resolved.values(),
+        timestamp
+        for timestamp in (
+            *[completion["completedAt"] for completion in pending.values()],
+            *resolved.values(),
+        )
+        if timestamp
     ]
     latest = max(timestamps, key=timestamp_sort_key, default=None)
     return current, latest
@@ -547,69 +543,9 @@ def merge_history(current: dict[str, object], incoming: dict[str, object]) -> di
     ) = reconcile_pending_completions(
         merged["pendingCompletions"], merged["resolvedCompletions"]
     )
+    prune_history(merged)
     recalculate_counters(merged)
     return merged
-
-
-def migrate_version_two(value: dict[str, object]) -> dict[str, object]:
-    legacy_lessons = value["lessons"]
-    completed = value.get("completedStages", {})
-    activity = value.get("activity", {})
-    if not isinstance(legacy_lessons, dict) or not isinstance(completed, dict):
-        raise ValueError("Version 2 history is invalid.")
-
-    lessons: dict[str, dict[str, object]] = {}
-    for lesson_id, legacy in legacy_lessons.items():
-        if not isinstance(lesson_id, str) or not isinstance(legacy, dict):
-            raise ValueError("Version 2 lesson history is invalid.")
-        attempts = non_negative_integer(legacy.get("attempts", 0), "Lesson attempts")
-        correct = non_negative_integer(legacy.get("correct", 0), "Lesson correct answers")
-        lessons[lesson_id] = {
-            "completedLearn": string_list(completed.get(lesson_id, [])),
-            "masteredPractice": [],
-            "learnedTargets": {},
-            "masteredTargets": {},
-            "attempts": attempts,
-            "firstAttempts": attempts,
-            "firstAttemptCorrect": min(correct, attempts),
-            "lastPracticedAt": optional_string(legacy.get("lastPracticed")),
-            "dueAt": None,
-        }
-
-    activity_days = activity.get("days", {}) if isinstance(activity, dict) else {}
-    if not isinstance(activity_days, dict):
-        raise ValueError("Version 2 activity history is invalid.")
-    activity_by_date = {
-        date: {
-            "attempts": non_negative_integer(count, "Day attempts"),
-            "mastered": 0,
-        }
-        for date, count in activity_days.items()
-        if isinstance(date, str)
-    }
-    history = {
-        "version": 5,
-        "lessons": lessons,
-        "activeSession": None,
-        "activeSessionUpdatedAt": None,
-        "suspendedSessions": {},
-        "pendingCompletion": None,
-        "pendingCompletionUpdatedAt": None,
-        "pendingCompletions": {},
-        "resolvedCompletions": {},
-        "recentVariants": {},
-        "lastPasses": {},
-        "activityByDate": activity_by_date,
-        "baseline": {
-            "lessons": {
-                lesson_id: contribution_from_lesson(lesson)
-                for lesson_id, lesson in lessons.items()
-            },
-            "activityByDate": copy.deepcopy(activity_by_date),
-        },
-        "deviceContributions": {},
-    }
-    return history
 
 
 def load_history(history_path: Path = HISTORY_PATH) -> tuple[dict[str, object], bool]:
@@ -619,7 +555,7 @@ def load_history(history_path: Path = HISTORY_PATH) -> tuple[dict[str, object], 
         raw_history = json.loads(history_path.read_text(encoding="utf-8"))
         return normalize_history(raw_history), True
     except UnsupportedHistoryVersion as error:
-        print(f"History is read-only until the app is updated: {error}")
+        print(f"History is read-only due to unsupported version: {error}")
         return raw_history, False
     except (OSError, json.JSONDecodeError, ValueError) as error:
         print(f"Could not load {history_path}: {error}")
@@ -687,7 +623,7 @@ class LessonRequestHandler(SimpleHTTPRequestHandler):
         if not self.server.history_writable:
             self.send_error(
                 HTTPStatus.CONFLICT,
-                "History was created by a newer app version and is read-only.",
+                "History on disk has an unsupported version and is read-only.",
             )
             return
 

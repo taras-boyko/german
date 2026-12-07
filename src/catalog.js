@@ -80,12 +80,6 @@ export const exerciseLabels = {
   "sentence-build": "Побудова речення"
 };
 
-export const legacySequenceAliases = {
-  "w-questions": { "w-questions:learn": ["w-basics-learn", "w-place-learn", "w-time-learn"] },
-  pronouns: { "pronouns:learn": ["pronouns-singular-learn", "pronouns-plural-learn"] },
-  sein: { "sein:learn": ["sein-singular-learn", "sein-plural-learn"] }
-};
-
 export const genderLabels = {
   masculine: "чоловічий рід",
   neuter: "середній рід",

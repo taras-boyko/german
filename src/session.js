@@ -313,17 +313,20 @@ export function createSessionController({ definitions, getState, writerId, onSta
     }
     if (isPractice() && session.retryQueue.length) {
       const cards = allCardsById(stage);
-      session.retryQueue.forEach(targetId => {
-        const repair = variantsForStage(stage).find(card => card.targetId === targetId);
-        if (repair) {
+      const repairs = session.retryQueue
+        .map(targetId => variantsForStage(stage).find(card => card.targetId === targetId))
+        .filter(Boolean);
+      if (repairs.length) {
+        repairs.forEach(repair => {
           session.retryPositions.push(deck.length);
           deck.push({ ...cards.get(repair.id), retry: true });
-        }
-      });
-      index += 1;
-      phase = CARD_PHASES.PROMPT;
-      persistPosition();
-      return { action: "retry" };
+        });
+        index += 1;
+        phase = CARD_PHASES.PROMPT;
+        persistPosition();
+        return { action: "retry" };
+      }
+      session.retryQueue = [];
     }
     if (!isPractice()) session.passTargetIds.forEach(targetId => markTarget(stage, targetId));
     const lesson = lessonStateFrom(state, activeDeckId);
@@ -351,7 +354,7 @@ export function createSessionController({ definitions, getState, writerId, onSta
     state.activeSession = null;
     state.activeSessionUpdatedAt = completedAt;
     onStateChange();
-    return { action: "completed", stage, session, newMastery: state.pendingCompletion.newMastery };
+    return { action: "completed", stage, session, newMastery: pendingCompletion.newMastery };
   }
 
   function pendingCompletionForDisplay() {
