@@ -1,104 +1,12 @@
 const assert=require("node:assert/strict");
-const {randomUUID}=require("node:crypto");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime}=require("./helpers/runtime.cjs");
 
 const lessonId="past-action-vocabulary";
-const script=readFileSync(join(__dirname,"../script.js"),"utf8");
-const source=readFileSync(join(__dirname,"../app.js"),"utf8");
 const expected=["gearbeitet","gewohnt","geglaubt","gesucht","gesprochen","gekostet","gefunden",
   "gesagt","gebraucht","geschrieben","gewusst","eingeladen","gelacht","gesungen","gefrühstückt",
   "gelernt","geliebt","gesehen","getrunken","angerufen","eingekauft","genommen","aufgeräumt","geredet","gedacht"];
-
-function runtime(saved=new Map()){
-  const elements=new Map(),requests=[];
-  class Element{
-    constructor(tag="div"){
-      this.tagName=tag.toUpperCase();this.children=[];this.attributes={};this.dataset={};this.listeners={};
-      this.className="";this.hidden=false;this.value="";this.text="";this.style={setProperty:()=>{}};
-      this.classList={
-        contains:name=>this.className.split(/\s+/).includes(name),
-        add:name=>{if(!this.classList.contains(name))this.className+=` ${name}`},
-        remove:name=>{this.className=this.className.split(/\s+/).filter(item=>item!==name).join(" ")},
-        toggle:(name,force)=>{
-          const enabled=force===undefined?!this.classList.contains(name):force;
-          this.classList[enabled?"add":"remove"](name);
-          return enabled;
-        }
-      };
-    }
-    get textContent(){return this.text+this.children.map(child=>child.textContent).join("")}
-    set textContent(value){this.text=value==null?"":String(value);this.children=[]}
-    append(...children){this.children.push(...children.flatMap(child=>child.tagName==="#DOCUMENT-FRAGMENT"?child.children:[child]))}
-    appendChild(child){this.append(child)}
-    replaceChildren(...children){this.text="";this.children=[];this.append(...children)}
-    setAttribute(name,value){this.attributes[name]=value}
-    addEventListener(name,listener){this.listeners[name]=listener}
-    focus(){document.activeElement=this}
-    select(){}
-    closest(){return ["BUTTON","A","INPUT"].includes(this.tagName)?this:null}
-    click(){this.listeners.click?.({target:this,currentTarget:this,preventDefault(){},stopPropagation(){}})}
-  }
-  const document={
-    activeElement:null,listeners:{},
-    createElement:tag=>new Element(tag),
-    createDocumentFragment:()=>new Element("#document-fragment"),
-    createTextNode:text=>({textContent:text}),
-    getElementById(id){
-      if(!elements.has(id)){
-        const element=new Element(id==="verification-input"?"input":"div");
-        element.id=id;element.parentElement=new Element();elements.set(id,element);
-      }
-      return elements.get(id);
-    },
-    querySelector:selector=>document.getElementById(selector),
-    querySelectorAll(selector){
-      if(selector===".nav-item")return ["library","practice","progress"].map(view=>{
-        const element=document.getElementById(`nav-${view}`);element.dataset.view=view;return element;
-      });
-      if(selector===".view")return ["library","practice","progress"].map(view=>document.getElementById(`${view}-view`));
-      return [];
-    },
-    addEventListener(name,listener){this.listeners[name]=listener}
-  };
-  const storage=values=>({getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)});
-  const bootstrap=source.lastIndexOf("\nresumeInitialSession();");
-  assert.ok(bootstrap>0);
-  const sandbox=vm.createContext({
-    document,Element,crypto:{randomUUID},console,window:{scrollTo:()=>{},addEventListener:()=>{}},
-    localStorage:storage(saved),sessionStorage:storage(new Map()),
-    requestAnimationFrame:callback=>callback(),matchMedia:()=>({matches:true}),
-    fetch:async(url,options)=>{requests.push({url,...options});return {ok:true}}
-  });
-  vm.runInContext(script,sandbox);
-  vm.runInContext(`${source.slice(0,bootstrap)}
-    globalThis.runtime={definitions:deckDefinitions,lessonCatalog,samplePass,variantsForStage,answerMatches,
-      lessonState,lessonCoverage,lessonStatus,persistState,
-      resume(){resumeInitialSession();restorePendingCompletion()},
-      show(card){deck=[card];index=0;verificationMode=true;verified=false;answerRevealed=false;render()},
-      get state(){return learningState},get card(){return deck[index]},get index(){return index}};
-  })();`,sandbox);
-  const app=sandbox.runtime;
-  function key(key,target=document.getElementById("verification-input")){
-    document.listeners.keydown({key,target,preventDefault(){}});
-  }
-  function answer(value){
-    const input=document.getElementById("verification-input");
-    input.value=value;input.listeners.input({target:input});key("Enter");
-  }
-  function open(stageIndex){
-    document.getElementById("nav-library").click();
-    const descendants=element=>element.children.flatMap(child=>[child,...descendants(child)]);
-    const article=descendants(document.getElementById("section-grid")).find(item=>item.tagName==="ARTICLE"&&
-      descendants(item).some(child=>child.tagName==="H4"&&child.textContent===app.definitions[lessonId].title));
-    assert.ok(article,"lesson is available in the library");
-    article.children.at(-1).click();
-    if(stageIndex!==undefined)document.getElementById("lesson-steps").children[Math.floor(stageIndex/2)].children[1].children[stageIndex%2].click();
-  }
-  return {app,elements,saved,requests,key,answer,open};
-}
+const runtime=(saved=new Map())=>createUiRuntime({saved,lessonId});
 
 test("the lesson covers every pictured participle with contextual variants in both directions",()=>{
   const {app}=runtime(),lesson=app.definitions[lessonId];

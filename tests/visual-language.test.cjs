@@ -2,89 +2,11 @@ const assert=require("node:assert/strict");
 const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {appSource:source,createUiRuntime,descendants}=require("./helpers/runtime.cjs");
 
-const script=readFileSync(join(__dirname,"../script.js"),"utf8");
-const source=readFileSync(join(__dirname,"../app.js"),"utf8");
 const genders=["masculine","neuter","feminine","plural"];
 const articles={masculine:"der",neuter:"das",feminine:"die",plural:"die"};
-
-function runtime(){
-  const elements=new Map();
-  class Element{
-    constructor(tag="div"){
-      this.tagName=tag.toUpperCase();
-      this.children=[];
-      this.text="";
-      this.hidden=false;
-      this.value="";
-      this.dataset={};
-      this.style={properties:{},setProperty(name,value){this.properties[name]=String(value)}};
-      this.attributes={};
-      this.className="";
-      this.innerHTML="";
-      this.classList={
-        contains:name=>this.className.split(/\s+/).includes(name),
-        toggle:(name,force)=>{
-          const enabled=force===undefined?!this.classList.contains(name):force;
-          this.className=[...this.className.split(/\s+/).filter(item=>item&&item!==name),...(enabled?[name]:[])].join(" ");
-          return enabled;
-        },
-        add:name=>this.classList.toggle(name,true),
-        remove:name=>this.classList.toggle(name,false)
-      };
-    }
-    get parentElement(){return this.parent||(this.parent=new Element())}
-    get textContent(){return this.text+this.children.map(child=>child.textContent).join("")}
-    set textContent(value){this.text=value==null?"":String(value);this.children=[]}
-    append(...children){this.children.push(...children)}
-    appendChild(child){this.append(child)}
-    replaceChildren(...children){this.text="";this.children=[...children]}
-    setAttribute(name,value){this.attributes[name]=String(value)}
-    addEventListener(){}
-    querySelectorAll(){return []}
-  }
-  const document={
-    createElement:tag=>new Element(tag),
-    createDocumentFragment:()=>new Element("#document-fragment"),
-    createTextNode:text=>({textContent:text}),
-    getElementById(id){
-      if(!elements.has(id))elements.set(id,new Element());
-      return elements.get(id);
-    },
-    querySelector:()=>new Element()
-  };
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const context=vm.createContext({document,localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(script,context);
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0);
-  vm.runInContext(`${source.slice(0,bindings)}
-    renderLessonPath=()=>{};
-    renderCorrection=()=>{};
-    updatePageTitle=()=>{};
-    globalThis.runtime={
-      definitions:deckDefinitions,variantsForStage,sceneArt,genderLabels,standaloneOccurrence,slashRuns,ruleVisualKinds,frequencyScale,
-      lessonCatalog,lessonClasses,lessonClassGlyphs,renderLibrary,
-      scenes:localPrepositionScenes,
-      renderCard(lessonId,stageIndex,card,status=""){
-        activeDeckId=lessonId;
-        activeStageIndex=stageIndex;
-        deck=[card];
-        index=0;
-        verificationMode=activeStage().mode==="input";
-        verified=status==="correct";
-        answerRevealed=status==="revealed";
-        render();
-      }
-    };
-  })();`,context);
-  return {app:context.runtime,elements};
-}
-
-function descendants(element){
-  return (element.children||[]).flatMap(child=>[child,...descendants(child)]);
-}
+const runtime=()=>createUiRuntime({bindListeners:false,stubLessonPath:true,stubPageTitle:true});
 
 function standaloneCount(text,word){
   const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");

@@ -1,60 +1,8 @@
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime}=require("./helpers/runtime.cjs");
 
-function runtime(){
-  const elements=new Map();
-  function element(){
-    let text="";
-    return {
-      hidden:false,value:"",children:[],dataset:{},style:{setProperty:()=>{}},
-      get textContent(){return this.children.length?this.children.map(child=>child.textContent).join(""):text},
-      set textContent(value){text=value;this.children=[]},
-      classList:{toggle:()=>{},remove:()=>{}},
-      parentElement:{setAttribute:()=>{}},
-      append(...children){this.children.push(...children)},
-      replaceChildren(...children){this.children=children},
-      setAttribute:()=>{}
-    };
-  }
-  const document={
-    createElement:element,
-    getElementById(id){
-      if(!elements.has(id))elements.set(id,element());
-      return elements.get(id);
-    },
-    querySelector:()=>element()
-  };
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const context=vm.createContext({document,localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0);
-  vm.runInContext(`${source.slice(0,bindings)}
-    renderLessonPath=()=>{};
-    renderDeckGuide=()=>{};
-    renderCardVisuals=()=>{};
-    renderCorrection=()=>{};
-    updatePageTitle=()=>{};
-    globalThis.runtime={
-      definitions:deckDefinitions,variantsForStage,feedbackExample,translationKey,contextVariant,
-      renderCard(lessonId,stageIndex,card,status=""){
-        activeDeckId=lessonId;
-        activeStageIndex=stageIndex;
-        deck=[card];
-        index=0;
-        verificationMode=activeStage().mode==="input";
-        verified=status==="correct";
-        answerRevealed=status==="revealed";
-        render();
-      }
-    };
-  })();`,context);
-  return {app:context.runtime,elements};
-}
+const runtime=()=>createUiRuntime({bindListeners:false,stubLessonPath:true,stubPageTitle:true});
 
 test("every lesson shows duplicate translations once in learn and practice feedback",()=>{
   const {app,elements}=runtime();
