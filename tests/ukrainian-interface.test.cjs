@@ -123,7 +123,7 @@ test("document language, accessible labels, and CSS-generated text are Ukrainian
   const names=[...html.matchAll(/aria-label="([^"]+)"/g)].map(match=>match[1]);
   assert.equal(names.length,10);
   for(const name of names)assert.match(name,ukrainian,name);
-  assert.ok(readFileSync(join(__dirname,"../styles.css"),"utf8").includes('content:"Сховати"'));
+  assert.match(readFileSync(join(__dirname,"../styles.css"),"utf8"),/content:\s*"Сховати"/);
 });
 
 test("switching stages parks an unfinished attempt and resumes it without resurrection",()=>{
