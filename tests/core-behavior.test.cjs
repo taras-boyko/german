@@ -214,3 +214,23 @@ test("session controller enforces explicit study, prompt, wrong, and correct car
   assert.equal(ui.app.card.response.accepted[0], firstAnswer);
 });
 
+test("validateDefinitions accepts normalized curriculum and rejects unnormalized cards", () => {
+  const { validateDefinitions } = require("../src/curriculum.js");
+  const { deckDefinitions } = require("../src/data/index.js");
+
+  assert.strictEqual(validateDefinitions(deckDefinitions), deckDefinitions);
+
+  assert.throws(
+    () =>
+      validateDefinitions({
+        broken: {
+          id: "broken",
+          catalog: { title: "Broken" },
+          stages: [{ id: "s1", cards: [{ word: "Haus" }] }],
+        },
+      }),
+    /Unnormalized card in broken\/s1/
+  );
+});
+
+

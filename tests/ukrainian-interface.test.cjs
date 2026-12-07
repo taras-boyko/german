@@ -56,7 +56,6 @@ test("grammar practice explains the deciding rule instead of a generic fallback"
       }
     }
   }
-  for(const targetId of Object.keys(app.cardExplanations))assert.ok(targets.has(targetId),`orphaned explanation: ${targetId}`);
 });
 
 test("Ukrainian counts handle zero, singular, plural, teens, and compound numbers",()=>{

@@ -1,13 +1,8 @@
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {deckDefinitions}=require("../src/data/index.js");
 
-const script=readFileSync(join(__dirname,"../script.js"),"utf8");
-const context=vm.createContext({});
-vm.runInContext(script,context);
-const lesson=JSON.parse(vm.runInContext(`JSON.stringify(deckDefinitions["local-prepositions"])`,context));
+const lesson=deckDefinitions["local-prepositions"];
 
 const sequences={
   "local-prepositions-dative":{learn:9,practice:27},

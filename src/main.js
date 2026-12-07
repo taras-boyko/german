@@ -1,6 +1,4 @@
+import { deckDefinitions } from "./data/index.js";
 import { createApp } from "./ui/app.js";
 
-createApp({
-  rawDefinitions: globalThis.deckDefinitions,
-  cardExplanations: globalThis.cardExplanations
-});
+createApp({ definitions: deckDefinitions });

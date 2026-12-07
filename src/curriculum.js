@@ -1,56 +1,24 @@
-import { counted, legacySequenceAliases, lessonCatalog } from "./catalog.js";
+import { counted, legacySequenceAliases } from "./catalog.js";
 import { standaloneOccurrence } from "./evaluation.js";
-import { PASS_SIZE, RECENT_VARIANT_LIMIT, dateKey, lessonStateFrom, sessionKey, stableHash, uniqueStrings } from "./state.js";
+import { PASS_SIZE, RECENT_VARIANT_LIMIT, dateKey, lessonStateFrom, sessionKey, stableHash } from "./state.js";
 
-export function slugPart(value) {
-  return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "item";
-}
-
-export function explicitAnswers(card) {
-  const expected = card.answer || card.word;
-  if (card.acceptedAnswers) return uniqueStrings(card.acceptedAnswers);
-  return [expected];
-}
-
-export function decorateDefinitions(rawDefinitions, cardExplanations = {}) {
-  const decorated = {};
-  Object.entries(rawDefinitions).forEach(([lessonId, rawDefinition]) => {
-    const catalog = rawDefinition.catalog || lessonCatalog[lessonId] || { title: rawDefinition.title, outcome: rawDefinition.tip, className: "Практика" };
-    const stages = rawDefinition.stages.map(stage => ({
-      ...stage,
-      cards: stage.cards.map(card => {
-        const canonicalTarget = card.answer || card.word;
-        const legacyTargetKey = `${canonicalTarget}\u0000${card.translation || ""}\u0000${card.prompt || card.example || ""}`;
-        const targetId = card.targetId || `${stage.id}:${slugPart(canonicalTarget)}:${stableHash(legacyTargetKey)}`;
-        const type = card.type || (card.practiceType === "sentence" ? "sentence-build" : card.answer ? "cloze" : "recall");
-        const variantKey = `${card.prompt || ""}\u0000${card.word}\u0000${card.example || ""}`;
-        return {
-          ...card,
-          id: card.id || `${targetId}:${type}:${stableHash(variantKey)}`,
-          targetId,
-          type,
-          explanation: card.explanation || cardExplanations[targetId],
-          promptText: card.promptText || (card.answer ? (card.prompt || card.word) : card.translation),
-          response: card.response || {
-            mode: "text",
-            scope: type === "sentence-build" ? "sentence" : type === "cloze" ? "word" : card.word.includes(" ") ? "phrase" : "word",
-            accepted: explicitAnswers(card),
-            caseSensitive: Boolean(card.caseSensitive),
-            punctuationSensitive: Boolean(card.punctuationSensitive)
-          }
-        };
-      })
-    }));
-    decorated[lessonId] = {
-      ...rawDefinition,
-      id: lessonId,
-      catalog,
-      title: catalog.title,
-      label: catalog.title,
-      stages
-    };
-  });
-  return decorated;
+export function validateDefinitions(definitions) {
+  for (const [lessonId, def] of Object.entries(definitions)) {
+    if (!def || def.id !== lessonId || !def.catalog?.title || !Array.isArray(def.stages)) {
+      throw new Error(`Invalid lesson definition: ${lessonId}`);
+    }
+    for (const stage of def.stages) {
+      if (!stage?.id || !Array.isArray(stage.cards)) {
+        throw new Error(`Invalid stage in lesson ${lessonId}`);
+      }
+      for (const card of stage.cards) {
+        if (!card?.id || !card.targetId || !card.type || !card.response?.accepted?.length) {
+          throw new Error(`Unnormalized card in ${lessonId}/${stage.id}`);
+        }
+      }
+    }
+  }
+  return definitions;
 }
 
 export function contextVariant(card) {

@@ -1,31 +1,10 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
-const vm = require("node:vm");
+const { deckDefinitions, frequencyScale, localPrepositionScenes } = require("../../src/data/index.js");
 const { createApp } = require("../../src/ui/app.js");
 
 const ROOT = join(__dirname, "../..");
-const scriptSource = readFileSync(join(ROOT, "script.js"), "utf8");
-
-let cachedScriptBundle = null;
-function loadScriptBundle() {
-  if (!cachedScriptBundle) {
-    const context = vm.createContext({});
-    vm.runInContext(
-      `${scriptSource}
-      globalThis.__bundle = {
-        deckDefinitions,
-        cardExplanations,
-        frequencyScale,
-        localPrepositionScenes,
-      };`,
-      context
-    );
-    cachedScriptBundle = structuredClone(context.__bundle);
-  }
-  return cachedScriptBundle;
-}
 
 function descendants(element) {
   return (element.children || []).flatMap((child) => [child, ...descendants(child)]);
@@ -256,10 +235,8 @@ function createUiRuntime(options = {}) {
     },
   };
 
-  const bundle = loadScriptBundle();
   const app = createApp({
-    rawDefinitions: bundle.deckDefinitions,
-    cardExplanations: bundle.cardExplanations,
+    definitions: deckDefinitions,
     document,
     window: windowObj,
     Element,
@@ -279,9 +256,8 @@ function createUiRuntime(options = {}) {
     autoStart: false,
   });
 
-  app.scenes = bundle.localPrepositionScenes;
-  app.frequencyScale = bundle.frequencyScale;
-  app.cardExplanations = bundle.cardExplanations;
+  app.scenes = localPrepositionScenes;
+  app.frequencyScale = frequencyScale;
 
   function key(pressedKey, target = document.getElementById("verification-input"), extra = {}) {
     let defaultPrevented = false;
@@ -339,12 +315,11 @@ function createUiRuntime(options = {}) {
 }
 
 function loadRawDeckDefinitions() {
-  return loadScriptBundle().deckDefinitions;
+  return deckDefinitions;
 }
 
 module.exports = {
   ROOT,
-  loadScriptBundle,
   descendants,
   createFakeDom,
   createStorage,

@@ -101,7 +101,7 @@ does not contain the noun (possessive, `es gibt` and preposition gaps) and waits
 until Check when it would give the answer away (recalling `der Bahnhof` from
 `вокзал`).
 **Data:** `noun: { article, word, gender, exampleWord, plural?, givenInPractice? }`,
-built with `nounMeta()` in `script.js`.
+stored on each noun card in `src/data/lessons/`.
 **Switching:** renderer-only (`renderNounGender`, `renderStudyHeadword` in `src/ui/visuals.js`
 and their CSS).
 
@@ -140,9 +140,8 @@ the amber background (`ö → a` in können and mögen); other irregularities ar
 the strip caption instead. Personal-pronoun cards show the whole pronoun as the
 answer (`ihn`), with no ending.
 **Data:** `answerParts: { stem, ending }`, which must join to the canonical answer;
-a vowel change adds `vowel: { start, end }` (indices in the stem). In `script.js`
-the strong-verb forms are written compactly as `f[ä]hr|st` (`[…]` the vowel, `|` the
-ending).
+a vowel change adds `vowel: { start, end }` (indices in the stem) on each card in
+`src/data/lessons/`.
 
 ## 3. Paradigm mini-map
 

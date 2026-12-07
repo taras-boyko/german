@@ -210,12 +210,14 @@ class ServerHttpApiTests(unittest.TestCase):
             "/lesson-journey.css",
             "/src/main.js",
             "/src/ui/app.js",
+            "/src/data/index.js",
         ):
             status, _ = self.request("GET", allowed)
             self.assertEqual(status, 200, allowed)
 
         for blocked in (
             "/app.js",
+            "/script.js",
             "/data/lesson-history.json",
             "/.git/HEAD",
             "/tests/test_server.py",

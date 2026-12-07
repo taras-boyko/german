@@ -4,7 +4,6 @@ import {
   counted,
   exerciseLabels,
   genderLabels,
-  lessonCatalog,
   lessonClassGlyphs,
   lessonClasses,
   pluralForm
@@ -21,7 +20,6 @@ import {
   coveragePercent,
   coverageRemainingNote,
   coverageText,
-  decorateDefinitions,
   lessonAccuracy,
   lessonChapters,
   lessonCoverage,
@@ -37,6 +35,7 @@ import {
   stageCoverage,
   stageIsComplete,
   suspendedEntry,
+  validateDefinitions,
   variantsForStage
 } from "../curriculum.js";
 import {
@@ -77,8 +76,7 @@ import {
 } from "./visuals.js";
 
 export function createApp({
-  rawDefinitions,
-  cardExplanations = {},
+  definitions: rawDefinitions,
   document: doc = globalThis.document,
   window: win = globalThis.window,
   Element: ElementCtor = globalThis.Element,
@@ -93,7 +91,8 @@ export function createApp({
   autoStart = true
 }) {
   const $ = id => doc.getElementById(id);
-  const definitions = decorateDefinitions(rawDefinitions, cardExplanations);
+  const definitions = validateDefinitions(rawDefinitions);
+  const lessonCatalog = Object.fromEntries(Object.entries(definitions).map(([id, def]) => [id, def.catalog]));
   const loaded = loadLocalState(localStore, logger);
   let compatibilityError = loaded.compatibilityError;
   let learningState = loaded.state;
