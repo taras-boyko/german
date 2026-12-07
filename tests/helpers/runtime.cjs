@@ -210,6 +210,7 @@ function createUiRuntime(options = {}) {
     fetchImpl,
     lessonId,
     bindListeners = true,
+    reducedMotion = true,
   } = options;
   const { document, Element, elements } = createFakeDom();
   const requests = [];
@@ -242,7 +243,7 @@ function createUiRuntime(options = {}) {
     crypto: { randomUUID },
     console,
     requestAnimationFrame: (callback) => callback(),
-    matchMedia: () => ({ matches: true }),
+    matchMedia: () => ({ matches: reducedMotion }),
     fetch:
       fetchImpl ||
       (async (url, opts) => {

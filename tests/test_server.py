@@ -89,25 +89,88 @@ class ServerStateParityTests(unittest.TestCase):
             merged["pendingCompletionUpdatedAt"], case["expectedUpdatedAt"]
         )
 
-    def test_version_two_migration_clamps_correct_answers(self) -> None:
-        case = FIXTURES["versionTwoMigration"]
-        migrated = server.normalize_history(case["input"])
-        lesson = migrated["lessons"]["w-questions"]
-        self.assertEqual(migrated["version"], case["expected"]["version"])
-        self.assertEqual(lesson["attempts"], case["expected"]["attempts"])
-        self.assertEqual(lesson["firstAttempts"], case["expected"]["firstAttempts"])
-        self.assertEqual(
-            lesson["firstAttemptCorrect"], case["expected"]["firstAttemptCorrect"]
+    def test_clock_skew_resolution_does_not_resurrect_completion(self) -> None:
+        case = FIXTURES["clockSkewCompletionResolution"]
+        merged = server.merge_history(
+            server.normalize_history(case["current"]),
+            server.normalize_history(case["incoming"]),
         )
-        self.assertEqual(lesson["completedLearn"], case["expected"]["completedLearn"])
+        self.assertIsNone(merged["pendingCompletion"])
+        self.assertEqual(merged["pendingCompletions"], {})
+
+    def test_edge_timestamps_match_utc_and_deterministic_sort(self) -> None:
+        case = FIXTURES["edgeTimestampsParity"]
+        merged = server.merge_history(
+            server.normalize_history(case["current"]),
+            server.normalize_history(case["incoming"]),
+        )
         self.assertEqual(
-            migrated["activityByDate"]["2026-03-01"]["attempts"],
-            case["expected"]["dayAttempts"],
+            merged["lessons"]["w-questions"]["lastPracticedAt"],
+            case["expected"]["lastPracticedAt"],
+        )
+        self.assertEqual(
+            merged["pendingCompletion"]["id"],
+            case["expected"]["pendingId"],
         )
 
-    def test_future_version_raises_unsupported_error(self) -> None:
-        with self.assertRaises(server.UnsupportedHistoryVersion):
-            server.normalize_history({"version": 99, "lessons": {}})
+    def test_resolved_completions_and_tombstones_are_bounded(self) -> None:
+        case = FIXTURES["boundedTombstonesAndResolved"]
+        resolved = {
+            f"c-{index:04d}": f"2026-04-01T{index // 60:02d}:{index % 60:02d}:00Z"
+            for index in range(case["resolvedCount"])
+        }
+        suspended = {
+            f"lesson::tomb-{index:04d}": {
+                "session": None,
+                "updatedAt": f"2026-04-01T{index // 60:02d}:{index % 60:02d}:00Z",
+            }
+            for index in range(case["tombstoneCount"])
+        }
+        for index in range(case["activeSuspendedCount"]):
+            suspended[f"lesson::active-{index}"] = {
+                "session": {
+                    "lessonId": "w-questions",
+                    "sequenceId": f"s-{index}",
+                    "mode": "practice",
+                    "order": ["c1"],
+                    "index": 0,
+                },
+                "updatedAt": f"2025-01-01T00:0{index}:00Z",
+            }
+        normalized = server.normalize_history(
+            {
+                "version": 5,
+                "lessons": {},
+                "resolvedCompletions": resolved,
+                "suspendedSessions": suspended,
+            }
+        )
+        self.assertEqual(
+            len(normalized["resolvedCompletions"]),
+            case["expectedResolvedLimit"],
+        )
+        self.assertIn(f"c-{case['resolvedCount'] - 1:04d}", normalized["resolvedCompletions"])
+        self.assertNotIn("c-0000", normalized["resolvedCompletions"])
+        tombstones = [
+            key
+            for key, entry in normalized["suspendedSessions"].items()
+            if entry["session"] is None
+        ]
+        actives = [
+            key
+            for key, entry in normalized["suspendedSessions"].items()
+            if entry["session"] is not None
+        ]
+        self.assertEqual(len(tombstones), case["expectedTombstoneLimit"])
+        self.assertEqual(len(actives), case["activeSuspendedCount"])
+        self.assertIn(f"lesson::tomb-{case['tombstoneCount'] - 1:04d}", tombstones)
+        self.assertNotIn("lesson::tomb-0000", tombstones)
+
+    def test_non_v5_versions_raise_unsupported_error(self) -> None:
+        for bad_version in (None, 1, 2, 3, 4, 99):
+            payload = {"lessons": {}} if bad_version is None else {"version": bad_version, "lessons": {}}
+            with self.assertRaises(server.UnsupportedHistoryVersion):
+                server.normalize_history(payload)
 
 
 class ServerHttpApiTests(unittest.TestCase):
@@ -176,31 +239,41 @@ class ServerHttpApiTests(unittest.TestCase):
         )
         self.assertEqual(status, 413)
 
-    def test_future_version_on_disk_blocks_put_with_409(self) -> None:
-        self.httpd.shutdown()
-        self.httpd.server_close()
-        self.thread.join(timeout=2)
-
-        self.history_path.write_text(
-            json.dumps({"version": 99, "lessons": {}}), encoding="utf-8"
-        )
-        self.httpd = server.create_server("127.0.0.1", 0, history_path=self.history_path, quiet=True)
-        self.port = self.httpd.server_address[1]
-        self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
-        self.thread.start()
-
-        status, payload = self.request("GET", "/api/lesson-history")
-        self.assertEqual(status, 200)
-        self.assertEqual(json.loads(payload)["version"], 99)
-
-        raw = json.dumps(server.empty_history()).encode("utf-8")
+    def test_unsupported_version_on_disk_blocks_put_with_409_and_non_v5_put_returns_400(self) -> None:
+        raw_v4 = json.dumps({"version": 4, "lessons": {}}).encode("utf-8")
         status, _ = self.request(
             "PUT",
             "/api/lesson-history",
-            body=raw,
-            headers={"Content-Length": str(len(raw))},
+            body=raw_v4,
+            headers={"Content-Length": str(len(raw_v4))},
         )
-        self.assertEqual(status, 409)
+        self.assertEqual(status, 400)
+
+        for bad_disk_version in (99, 2):
+            self.httpd.shutdown()
+            self.httpd.server_close()
+            self.thread.join(timeout=2)
+
+            self.history_path.write_text(
+                json.dumps({"version": bad_disk_version, "lessons": {}}), encoding="utf-8"
+            )
+            self.httpd = server.create_server("127.0.0.1", 0, history_path=self.history_path, quiet=True)
+            self.port = self.httpd.server_address[1]
+            self.thread = threading.Thread(target=self.httpd.serve_forever, daemon=True)
+            self.thread.start()
+
+            status, payload = self.request("GET", "/api/lesson-history")
+            self.assertEqual(status, 200)
+            self.assertEqual(json.loads(payload)["version"], bad_disk_version)
+
+            raw = json.dumps(server.empty_history()).encode("utf-8")
+            status, _ = self.request(
+                "PUT",
+                "/api/lesson-history",
+                body=raw,
+                headers={"Content-Length": str(len(raw))},
+            )
+            self.assertEqual(status, 409)
 
     def test_static_allowlist_serves_app_and_blocks_private_paths(self) -> None:
         for allowed in (

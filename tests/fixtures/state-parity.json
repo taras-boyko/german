@@ -205,32 +205,89 @@
     "expectedPendingId": "c-old",
     "expectedUpdatedAt": "2026-04-01T12:05:00Z"
   },
-  "versionTwoMigration": {
-    "input": {
-      "version": 2,
+  "clockSkewCompletionResolution": {
+    "current": {
+      "version": 5,
+      "lessons": {},
+      "pendingCompletions": {
+        "c-skew": {
+          "id": "c-skew",
+          "lessonId": "w-questions",
+          "sequenceId": "w-practice",
+          "completedAt": "2026-04-01T12:00:00Z"
+        }
+      },
+      "resolvedCompletions": {}
+    },
+    "incoming": {
+      "version": 5,
+      "lessons": {},
+      "pendingCompletions": {},
+      "resolvedCompletions": {
+        "c-skew": "2026-04-01T11:55:00Z"
+      }
+    }
+  },
+  "edgeTimestampsParity": {
+    "current": {
+      "version": 5,
       "lessons": {
         "w-questions": {
-          "attempts": 10,
-          "correct": 12,
-          "lastPracticed": "2026-03-01T08:00:00Z"
+          "completedLearn": [],
+          "masteredPractice": [],
+          "learnedTargets": {},
+          "masteredTargets": {},
+          "attempts": 1,
+          "firstAttempts": 1,
+          "firstAttemptCorrect": 1,
+          "lastPracticedAt": "2026-04-01T10:00:00Z",
+          "dueAt": null
         }
       },
-      "completedStages": {
-        "w-questions": ["w-learn"]
-      },
-      "activity": {
-        "days": {
-          "2026-03-01": 10
+      "pendingCompletions": {
+        "c-bad": {
+          "id": "c-bad",
+          "lessonId": "w-questions",
+          "sequenceId": "w-learn",
+          "completedAt": ""
+        },
+        "c-good": {
+          "id": "c-good",
+          "lessonId": "w-questions",
+          "sequenceId": "w-practice",
+          "completedAt": "2026-04-01T10:30:00"
         }
-      }
+      },
+      "resolvedCompletions": {}
+    },
+    "incoming": {
+      "version": 5,
+      "lessons": {
+        "w-questions": {
+          "completedLearn": [],
+          "masteredPractice": [],
+          "learnedTargets": {},
+          "masteredTargets": {},
+          "attempts": 1,
+          "firstAttempts": 1,
+          "firstAttemptCorrect": 1,
+          "lastPracticedAt": "2026-04-01T10:30:00",
+          "dueAt": null
+        }
+      },
+      "pendingCompletions": {},
+      "resolvedCompletions": {}
     },
     "expected": {
-      "version": 5,
-      "attempts": 10,
-      "firstAttempts": 10,
-      "firstAttemptCorrect": 10,
-      "completedLearn": ["w-learn"],
-      "dayAttempts": 10
+      "lastPracticedAt": "2026-04-01T10:30:00",
+      "pendingId": "c-good"
     }
+  },
+  "boundedTombstonesAndResolved": {
+    "resolvedCount": 250,
+    "expectedResolvedLimit": 200,
+    "tombstoneCount": 80,
+    "activeSuspendedCount": 2,
+    "expectedTombstoneLimit": 64
   }
 }

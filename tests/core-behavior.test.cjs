@@ -70,6 +70,90 @@ test("JS state engine matches every shared server parity fixture", () => {
   }
 });
 
+test("state parity: clock-skew resolution does not resurrect pending completions", () => {
+  const { app } = createUiRuntime({ bindListeners: false });
+  const c = fixtures.clockSkewCompletionResolution;
+  const merged = app.mergeState(
+    app.normalizeState(c.current),
+    app.normalizeState(c.incoming)
+  );
+  assert.equal(merged.pendingCompletion, null);
+  assert.deepEqual(merged.pendingCompletions, {});
+});
+
+test("state parity: naive UTC and empty timestamps sort deterministically", () => {
+  const { app } = createUiRuntime({ bindListeners: false });
+  const c = fixtures.edgeTimestampsParity;
+  const merged = app.mergeState(
+    app.normalizeState(c.current),
+    app.normalizeState(c.incoming)
+  );
+  assert.equal(
+    merged.lessons["w-questions"].lastPracticedAt,
+    c.expected.lastPracticedAt
+  );
+  assert.equal(merged.pendingCompletion.id, c.expected.pendingId);
+});
+
+test("state parity: resolvedCompletions and suspended tombstones are bounded", () => {
+  const { app } = createUiRuntime({ bindListeners: false });
+  const c = fixtures.boundedTombstonesAndResolved;
+  const resolved = {};
+  for (let i = 0; i < c.resolvedCount; i += 1) {
+    const hh = String(Math.floor(i / 60)).padStart(2, "0");
+    const mm = String(i % 60).padStart(2, "0");
+    resolved[`c-${String(i).padStart(4, "0")}`] = `2026-04-01T${hh}:${mm}:00Z`;
+  }
+  const suspended = {};
+  for (let i = 0; i < c.tombstoneCount; i += 1) {
+    const hh = String(Math.floor(i / 60)).padStart(2, "0");
+    const mm = String(i % 60).padStart(2, "0");
+    suspended[`lesson::tomb-${String(i).padStart(4, "0")}`] = {
+      session: null,
+      updatedAt: `2026-04-01T${hh}:${mm}:00Z`,
+    };
+  }
+  for (let i = 0; i < c.activeSuspendedCount; i += 1) {
+    suspended[`lesson::active-${i}`] = {
+      session: {
+        lessonId: "w-questions",
+        sequenceId: `s-${i}`,
+        mode: "practice",
+        order: ["c1"],
+        index: 0,
+      },
+      updatedAt: `2025-01-01T00:0${i}:00Z`,
+    };
+  }
+  const normalized = app.normalizeState({
+    version: 5,
+    lessons: {},
+    resolvedCompletions: resolved,
+    suspendedSessions: suspended,
+  });
+  assert.equal(
+    Object.keys(normalized.resolvedCompletions).length,
+    c.expectedResolvedLimit
+  );
+  assert.ok(`c-${String(c.resolvedCount - 1).padStart(4, "0")}` in normalized.resolvedCompletions);
+  assert.ok(!("c-0000" in normalized.resolvedCompletions));
+  const entries = Object.entries(normalized.suspendedSessions);
+  const tombstones = entries.filter(([, entry]) => entry.session === null).map(([k]) => k);
+  const actives = entries.filter(([, entry]) => entry.session !== null).map(([k]) => k);
+  assert.equal(tombstones.length, c.expectedTombstoneLimit);
+  assert.equal(actives.length, c.activeSuspendedCount);
+  assert.ok(tombstones.includes(`lesson::tomb-${String(c.tombstoneCount - 1).padStart(4, "0")}`));
+  assert.ok(!tombstones.includes("lesson::tomb-0000"));
+});
+
+test("state parity: normalizeState rejects every non-v5 version", () => {
+  const { app } = createUiRuntime({ bindListeners: false });
+  for (const badVersion of [undefined, 1, 2, 3, 4, 99]) {
+    const payload = badVersion === undefined ? { lessons: {} } : { version: badVersion, lessons: {} };
+    assert.throws(() => app.normalizeState(payload));
+  }
+});
+
 test("renderCorrection highlights substituted, missing, and extra tokens accurately", () => {
   const { app, document } = createUiRuntime({ bindListeners: false });
   const container = document.getElementById("correction-text");
@@ -137,19 +221,78 @@ test("persistState shows sync error after two failures, schedules exponential ba
   }
 });
 
-test("restoreState locks persistence in read-only mode when disk history version is newer", async () => {
-  const ui = createUiRuntime({
-    fetchImpl: async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({ version: 99, lessons: {} }),
-    }),
-  });
+test("restoreState locks persistence in read-only mode when disk history version is unsupported", async () => {
+  for (const badVersion of [99, 1, undefined]) {
+    const ui = createUiRuntime({
+      fetchImpl: async () => ({
+        ok: true,
+        status: 200,
+        json: async () => (badVersion === undefined ? { lessons: {} } : { version: badVersion, lessons: {} }),
+      }),
+    });
 
-  await ui.app.restoreState();
-  assert.match(ui.app.compatibilityError, /версію 99/);
+    await ui.app.restoreState();
+    assert.ok(ui.app.compatibilityError.length > 0, `version ${badVersion} must lock persistence`);
+    assert.equal(ui.document.getElementById("sync-status").hidden, false);
+  }
+});
+
+test("persistState stops retrying and locks read-only on HTTP 409", async () => {
+  const ui = createUiRuntime({
+    fetchImpl: async () => ({ ok: false, status: 409 }),
+  });
+  await ui.app.persistState();
+  assert.ok(ui.app.compatibilityError.length > 0);
   assert.equal(ui.document.getElementById("sync-status").hidden, false);
-  assert.match(ui.document.getElementById("sync-status").textContent, /версію 99/);
+  assert.equal(ui.timers.length, 0);
+});
+
+test("completePass reports its own newMastery even when another pending completion is newer", () => {
+  const ui = createUiRuntime({ lessonId: "indefinite-articles", reducedMotion: false });
+  ui.open(0);
+
+  ui.app.state.pendingCompletions["future-other"] = {
+    id: "future-other",
+    lessonId: "sein",
+    sequenceId: "sein-learn",
+    newMastery: false,
+    completedAt: "2099-01-01T00:00:00.000Z",
+  };
+  const passLen = ui.app.state.activeSession.order.length;
+  for (let i = 0; i < passLen; i += 1) {
+    ui.key(" ", ui.document.getElementById("flashcard"));
+  }
+  assert.equal(ui.app.celebrating, true);
+  assert.ok(ui.document.getElementById("confetti").children.length > 0);
+});
+
+test("next resets feedback and renders when advanceCard restarts a missing session", () => {
+  const ui = createUiRuntime({ lessonId: "indefinite-articles" });
+  ui.open(0);
+  const len = ui.app.state.activeSession.order.length;
+  for (let i = 0; i < len - 1; i += 1) {
+    ui.key(" ", ui.document.getElementById("flashcard"));
+  }
+  ui.app.state.activeSession = null;
+  ui.document.getElementById("verification-feedback").textContent = "stale";
+  ui.key(" ", ui.document.getElementById("flashcard"));
+  assert.equal(ui.app.index, 0);
+  assert.equal(ui.document.getElementById("verification-feedback").textContent, "");
+  assert.match(ui.document.getElementById("session-progress-label").textContent, /^Картка 1 з /);
+});
+
+test("completePass completes cleanly when retryQueue contains only unresolvable targetIds", () => {
+  const ui = createUiRuntime({ lessonId: "indefinite-articles" });
+  ui.open(1);
+  const practiceLen = ui.app.state.activeSession.order.length;
+  for (let i = 0; i < practiceLen; i += 1) {
+    ui.answer(ui.app.card.response.accepted[0]);
+    if (i < practiceLen - 1) ui.document.getElementById("continue-button").click();
+  }
+  ui.app.state.activeSession.retryQueue = ["nonexistent-target-id"];
+  ui.document.getElementById("continue-button").click();
+  assert.equal(ui.app.celebrating, true);
+  assert.ok(ui.app.card, "active card must never become undefined");
 });
 
 test("celebration dialog traps Tab focus and closes on Escape", () => {

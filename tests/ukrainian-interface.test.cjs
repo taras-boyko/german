@@ -150,17 +150,13 @@ test("switching stages parks an unfinished attempt and resumes it without resurr
   assert.equal(merged.suspendedSessions[`${lessonId}::${practice.id}`].session,null,"an older disk copy must not revive a resumed attempt");
 });
 
-test("untouched attempts are not parked and version 4 state migrates in place",()=>{
+test("untouched attempts are not parked and non-v5 state is rejected",()=>{
   const app=runtime(),lessonId="sein",[learn,practice]=app.definitions[lessonId].stages;
   app.state.activeSession={lessonId,sequenceId:learn.id,mode:"learn",order:[],index:0,retryQueue:[],cardStatus:{},cardInputs:{}};
   app.suspendActiveSession(lessonId,practice);
   assert.equal(app.suspendedEntry(lessonId,learn.id),null);
   assert.equal(app.lessonHasOpenAttempt(lessonId),false);
-  const migrated=app.normalizeState({version:4,lessons:{sein:{completedLearn:[learn.id]}},activeSession:null});
-  assert.equal(migrated.version,5);
-  assert.deepEqual(JSON.parse(JSON.stringify(migrated.suspendedSessions)),{});
-  assert.deepEqual([...migrated.lessons.sein.completedLearn],[learn.id]);
-  assert.deepEqual(JSON.parse(JSON.stringify(app.normalizeState(JSON.parse(JSON.stringify(migrated))))),JSON.parse(JSON.stringify(migrated)));
+  assert.throws(()=>app.normalizeState({version:4,lessons:{sein:{completedLearn:[learn.id]}},activeSession:null}));
 });
 
 test("every lesson title has a German translation shown beside it",()=>{
