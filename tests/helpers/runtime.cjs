@@ -1,7 +1,7 @@
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
 const { join } = require("node:path");
-const { deckDefinitions, frequencyScale, localPrepositionScenes } = require("../../src/data/index.js");
+const { deckDefinitions, frequencyScale } = require("../../src/data/index.js");
 const { createApp } = require("../../src/ui/app.js");
 
 const ROOT = join(__dirname, "../..");
@@ -210,9 +210,6 @@ function createUiRuntime(options = {}) {
     fetchImpl,
     lessonId,
     bindListeners = true,
-    stubCorrection = false,
-    stubLessonPath = false,
-    stubPageTitle = false,
   } = options;
   const { document, Element, elements } = createFakeDom();
   const requests = [];
@@ -256,7 +253,6 @@ function createUiRuntime(options = {}) {
     autoStart: false,
   });
 
-  app.scenes = localPrepositionScenes;
   app.frequencyScale = frequencyScale;
 
   function key(pressedKey, target = document.getElementById("verification-input"), extra = {}) {
@@ -314,15 +310,9 @@ function createUiRuntime(options = {}) {
   };
 }
 
-function loadRawDeckDefinitions() {
-  return deckDefinitions;
-}
-
 module.exports = {
   ROOT,
+  deckDefinitions,
   descendants,
-  createFakeDom,
-  createStorage,
   createUiRuntime,
-  loadRawDeckDefinitions,
 };

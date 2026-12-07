@@ -1,8 +1,8 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
+const {createUiRuntime,deckDefinitions}=require("./helpers/runtime.cjs");
 
-const lesson=loadRawDeckDefinitions()["personal-pronoun-cases"];
+const lesson=deckDefinitions["personal-pronoun-cases"];
 const forms={
   accusative:{ich:"mich",du:"dich",er:"ihn",she:"sie",es:"es",wir:"uns",ihr:"euch",they:"sie",formal:"Sie"},
   dative:{ich:"mir",du:"dir",er:"ihm",she:"ihr",es:"ihm",wir:"uns",ihr:"euch",they:"ihnen",formal:"Ihnen"}

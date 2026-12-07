@@ -1,9 +1,9 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
+const {createUiRuntime,deckDefinitions}=require("./helpers/runtime.cjs");
 
 const lessonId="indefinite-articles";
-const lesson=loadRawDeckDefinitions()[lessonId];
+const lesson=deckDefinitions[lessonId];
 
 // Target → accepted answer for each article, case and gender cell (ein has no plural).
 const expectedAnswers={

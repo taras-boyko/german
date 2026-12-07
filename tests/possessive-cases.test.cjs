@@ -1,9 +1,9 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
+const {createUiRuntime,deckDefinitions}=require("./helpers/runtime.cjs");
 
 const lessonId="possessive-cases";
-const lesson=loadRawDeckDefinitions()[lessonId];
+const lesson=deckDefinitions[lessonId];
 const endings={
   accusative:{masculine:"en",neuter:"",feminine:"e",plural:"e"},
   dative:{masculine:"em",neuter:"em",feminine:"er",plural:"en"}

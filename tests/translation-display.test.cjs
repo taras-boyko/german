@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const {test}=require("node:test");
 const {createUiRuntime}=require("./helpers/runtime.cjs");
 
-const runtime=()=>createUiRuntime({bindListeners:false,stubLessonPath:true,stubPageTitle:true});
+const runtime=()=>createUiRuntime({bindListeners:false});
 
 test("every lesson shows duplicate translations once in learn and practice feedback",()=>{
   const {app,elements}=runtime();

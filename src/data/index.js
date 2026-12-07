@@ -1,4 +1,4 @@
-export { frequencyScale, localPrepositionScenes } from "./shared.js";
+export { frequencyScale } from "./shared.js";
 import lesson_w_questions from "./lessons/w-questions.js";
 import lesson_pronouns from "./lessons/pronouns.js";
 import lesson_personal_pronoun_cases from "./lessons/personal-pronoun-cases.js";
@@ -88,5 +88,3 @@ export const deckDefinitions = {
   "appointments": lesson_appointments,
   "past-action-vocabulary": lesson_past_action_vocabulary,
 };
-
-export const lessonCatalog = Object.fromEntries(Object.entries(deckDefinitions).map(([id, def]) => [id, def.catalog]));

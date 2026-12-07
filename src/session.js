@@ -203,7 +203,6 @@ export function createSessionController({ definitions, getState, writerId, onSta
     activeDeckId = lessonId;
     activeStageIndex = stageIndex;
     startStageAttempt(forceNew);
-    return true;
   }
 
   function resumeInitialSession() {
@@ -401,8 +400,6 @@ export function createSessionController({ definitions, getState, writerId, onSta
     activeStage,
     advanceCard,
     clearActiveDeck,
-    completePass,
-    createSession,
     isPractice,
     isRevealed,
     isVerified,
@@ -414,7 +411,6 @@ export function createSessionController({ definitions, getState, writerId, onSta
     previousCard,
     resolveDisplayedCompletion,
     takeSuspendedSession,
-    restoreSession,
     resumeInitialSession,
     selectDeck,
     selectStage,

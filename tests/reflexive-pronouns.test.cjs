@@ -1,8 +1,8 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
+const {createUiRuntime,deckDefinitions}=require("./helpers/runtime.cjs");
 
-const lesson=loadRawDeckDefinitions()["reflexive-pronouns"];
+const lesson=deckDefinitions["reflexive-pronouns"];
 const forms={
   accusative:{ich:"mich",du:"dich",er:"sich",she:"sich",es:"sich",wir:"uns",ihr:"euch",they:"sich",formal:"sich"},
   dative:{ich:"mir",du:"dir",er:"sich",she:"sich",es:"sich",wir:"uns",ihr:"euch",they:"sich",formal:"sich"}

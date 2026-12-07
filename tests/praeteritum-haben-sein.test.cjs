@@ -1,9 +1,9 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {createUiRuntime,descendants,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
+const {createUiRuntime,descendants,deckDefinitions}=require("./helpers/runtime.cjs");
 
 const lessonId="praeteritum-haben-sein";
-const lesson=loadRawDeckDefinitions()[lessonId];
+const lesson=deckDefinitions[lessonId];
 const find=id=>lesson.cards.find(card=>card.id===id);
 const runtime=(saved=new Map())=>createUiRuntime({saved,lessonId});
 

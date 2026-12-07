@@ -170,7 +170,7 @@ export function createApp({
       }
       const diskState = normalizeState(payload);
       learningState = mergeState(learningState, diskState);
-      if (backfillLegacyTargets(definitions, learningState)) saveState(false);
+      backfillLegacyTargets(definitions, learningState);
       saveState(false);
       reconcileRuntimeState();
       renderAll();
@@ -207,7 +207,6 @@ export function createApp({
     session.selectDeck(lessonId, stageId, forceNew);
     $("deck-guide-disclosure").open = false;
     render("flashcard");
-    return true;
   }
 
   function updatePageTitle(view) {
@@ -650,7 +649,8 @@ export function createApp({
     button.className = "primary-button";
     button.innerHTML = `<span>${actionLabel(definitions, learningState, lessonId)}</span><span aria-hidden="true">→</span>`;
     button.addEventListener("click", () => {
-      if (selectDeck(lessonId)) showView("practice");
+      selectDeck(lessonId);
+      showView("practice");
     });
     article.append(top, outcome, footer, button);
     return article;
@@ -689,7 +689,8 @@ export function createApp({
 
   function reviewLesson(lessonId) {
     const stage = reviewStage(definitions, learningState, lessonId);
-    if (selectDeck(lessonId, stage.id)) showView("practice");
+    selectDeck(lessonId, stage.id);
+    showView("practice");
   }
 
   function renderProgress() {
@@ -948,18 +949,7 @@ export function createApp({
     translationKey,
     contextVariant,
     renderLibrary,
-    renderLessonPath,
-    renderProgress,
     render,
-    renderAll,
-    showView,
-    selectDeck,
-    selectStage,
-    checkAnswer,
-    next,
-    previous,
-    closeCompletion,
-    startNewPass,
     open(lessonId, stageIndex = 0) {
       session.setActiveLocation(lessonId, stageIndex);
       renderLessonPath();
@@ -980,10 +970,8 @@ export function createApp({
     get state() { return learningState; },
     get card() { return session.card; },
     get index() { return session.index; },
-    get deck() { return session.deck; },
     get phase() { return session.phase; },
     get celebrating() { return session.celebrating; },
-    get compatibilityError() { return compatibilityError; },
-    get syncFailureCount() { return syncFailureCount; }
+    get compatibilityError() { return compatibilityError; }
   };
 }

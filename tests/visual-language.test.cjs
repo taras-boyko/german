@@ -6,7 +6,7 @@ const {createUiRuntime,descendants}=require("./helpers/runtime.cjs");
 
 const genders=["masculine","neuter","feminine","plural"];
 const articles={masculine:"der",neuter:"das",feminine:"die",plural:"die"};
-const runtime=()=>createUiRuntime({bindListeners:false,stubLessonPath:true,stubPageTitle:true});
+const runtime=()=>createUiRuntime({bindListeners:false});
 
 function standaloneCount(text,word){
   const escaped=word.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");
@@ -32,7 +32,7 @@ function findCard(app,lessonId,predicate){
 test("local-preposition scenes and cues come from explicit card data",()=>{
   const {app}=runtime();
   const lesson=app.definitions["local-prepositions"];
-  assert.deepEqual(new Set(Object.keys(app.scenes)),new Set(lesson.cards.map(card=>card.targetId)));
+  assert.ok(lesson.cards.every(card=>card.scene&&app.sceneArt(card.scene)));
   for(const card of lessonCards(app,"local-prepositions")){
     assert.ok(card.scene,card.id);
     assert.ok(app.sceneArt(card.scene),`${card.id}: unknown scene ${card.scene.kind}`);

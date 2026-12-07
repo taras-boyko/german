@@ -1,9 +1,9 @@
 const assert=require("node:assert/strict");
 const {test}=require("node:test");
-const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
+const {createUiRuntime,deckDefinitions}=require("./helpers/runtime.cjs");
 
 const lessonId="mit-ohne";
-const lesson=loadRawDeckDefinitions()[lessonId];
+const lesson=deckDefinitions[lessonId];
 const card=id=>lesson.cards.find(item=>item.id===id);
 const chapterTargets=[5,5,5,2];
 const runtime=(saved=new Map())=>createUiRuntime({saved,lessonId});

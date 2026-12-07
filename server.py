@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Serve the lesson UI and persist its completed-series history locally."""
 
 from __future__ import annotations
 
@@ -432,7 +431,6 @@ def recalculate_counters(history: dict[str, object]) -> None:
 
 
 def normalize_suspended_sessions(value: object) -> dict[str, dict[str, object]]:
-    """Paused attempts keyed by "lessonId::sequenceId"; a null session is a tombstone."""
     if not isinstance(value, dict):
         raise ValueError("Suspended sessions must be an object.")
     sessions: dict[str, dict[str, object]] = {}
