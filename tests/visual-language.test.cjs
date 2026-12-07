@@ -563,9 +563,10 @@ const structureCoverage={
   "mit-ohne":(stage,card)=>card.type==="sentence-build",
   "imperativ-sie":(stage,card)=>card.type==="sentence-build",
   "imperativ-du":(stage,card)=>card.type==="sentence-build",
-  "praeteritum-haben-sein":(stage,card)=>card.type==="sentence-build"
+  "praeteritum-haben-sein":(stage,card)=>card.type==="sentence-build",
+  komparation:(stage,card)=>card.type==="sentence-build"
 };
-const structureCounts={"separable-verbs":28,"word-order":55,koennen:35,sollen:24,perfekt:12,"temporal-prepositions":30,"mit-ohne":12,"imperativ-sie":42,"imperativ-du":36,"praeteritum-haben-sein":36};
+const structureCounts={"separable-verbs":28,"word-order":55,koennen:35,sollen:24,perfekt:12,"temporal-prepositions":30,"mit-ohne":12,"imperativ-sie":42,"imperativ-du":36,"praeteritum-haben-sein":36,komparation:36};
 
 test("sentence structures are explicit, ordered and rebuild the card's sentence",()=>{
   const {app}=runtime();
@@ -987,7 +988,7 @@ test("guide tables are well formed across lessons",()=>{
       for(const {row,column} of table.highlights||[])assert.ok(table.rows[row]&&table.columns[column],`${lessonId}: highlight ${row}/${column}`);
     }
   }
-  assert.deepEqual(withTables.sort(),["conjugation","dative-verbs","es-gibt-leisure","haben","imperativ-du","imperativ-sie","indefinite-articles","koennen","local-prepositions","mit-ohne","personal-pronoun-cases","possessive-cases","possessives","praeteritum-haben-sein","reflexive-pronouns","sein","sollen","strong-verbs","temporal-prepositions","travel-transport","werden"]);
+  assert.deepEqual(withTables.sort(),["conjugation","dative-verbs","es-gibt-leisure","haben","imperativ-du","imperativ-sie","indefinite-articles","koennen","komparation","local-prepositions","mit-ohne","personal-pronoun-cases","possessive-cases","possessives","praeteritum-haben-sein","reflexive-pronouns","sein","sollen","strong-verbs","temporal-prepositions","travel-transport","werden"]);
   const card=app.definitions["personal-pronoun-cases"].stages[0].cards[0];
   app.renderCard("personal-pronoun-cases",0,card);
   const table=descendants(elements.get("deck-guide-rules")).find(node=>node.tagName==="TABLE");
@@ -1008,6 +1009,7 @@ const ruleVisualCoverage={
   perfekt:["1:structure","2:auxiliary","3:auxiliary"],
   "past-verbs":["2:auxiliary"],
   "praeteritum-haben-sein":["7:structure"],
+  komparation:["5:structure"],
   "past-verbs-a2":["3:auxiliary"],
   "past-verbs-b1":["3:auxiliary"],
   koennen:["3:structure"],

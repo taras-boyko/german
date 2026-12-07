@@ -5371,6 +5371,190 @@ const praeteritumStages=[
   lessonStep("praeteritum-sentences-learn","Речення про минуле","Порівняйте перетворення з Präsens, порядок слів і переклад.",praeteritumSentenceCards,"learn","Речення про минуле","Вивчення"),
   lessonStep("praeteritum-sentences-practice","Побудова речень про минуле","Перетворіть, складіть або перекладіть повне речення за підказкою.",praeteritumSentenceCards,"input","Речення про минуле","Практика")
 ];
+// Komparation der Adjektive (A2): Komparativ, Superlativ mit am, Ausnahmen, wie/als + Deklination, and full comparison sentences.
+const komparationResponse=(answer,scope="word")=>({mode:"text",scope,accepted:[answer],caseSensitive:false,punctuationSensitive:false});
+function komparationClozes(groups,category){
+  return groups.flatMap(({targetId,answer,scope="word",explanation,variants})=>variants.map(([id,promptText,translation,support])=>({
+    id,targetId,type:"cloze",word:answer,translation,promptText,support,
+    example:promptText.replace("___",answer),exampleTranslation:translation,
+    explanation,category,practiceVariants:false,response:komparationResponse(answer,scope)
+  })));
+}
+const komparationKomparativCards=komparationClozes([
+  {targetId:"komparation-komp-schnell",answer:"schneller",explanation:"Регулярний Komparativ: до основи schnell додаємо закінчення -er → schneller.",variants:[
+    ["komparation-komp-schnell-auto","Mein Auto ist ___ als dein Auto.","Моє авто швидше, ніж твоє авто.","Початкова форма: schnell · утвори Komparativ."],
+    ["komparation-komp-schnell-elsa","Elsa läuft ___ als Rudi.","Ельза бігає швидше, ніж Руді.","Початкова форма: schnell · утвори Komparativ."],
+    ["komparation-komp-schnell-antwort","Deine Antwort war ___ als meine.","Твоя відповідь була швидшою, ніж моя.","Початкова форма: schnell · утвори Komparativ."]]},
+  {targetId:"komparation-komp-alt",answer:"älter",explanation:"Односкладовий прикметник alt отримує умлаут a → ä і закінчення -er → älter.",variants:[
+    ["komparation-komp-alt-bruder","Mein Bruder ist ___ als ich.","Мій брат старший за мене.","Початкова форма: alt · утвори Komparativ."],
+    ["komparation-komp-alt-haus","Dieses Haus ist ___ als das Hotel.","Цей будинок старіший, ніж готель.","Початкова форма: alt · утвори Komparativ."],
+    ["komparation-komp-alt-stadt","Die Altstadt ist ___ als das neue Viertel.","Старе місто старіше, ніж новий район.","Початкова форма: alt · утвори Komparativ."]]},
+  {targetId:"komparation-komp-jung",answer:"jünger",explanation:"Односкладовий прикметник jung отримує умлаут u → ü і закінчення -er → jünger.",variants:[
+    ["komparation-komp-jung-bruder","Mein Bruder ist ___ als ich.","Мій брат молодший за мене.","Початкова форма: jung · утвори Komparativ."],
+    ["komparation-komp-jung-anna","Anna ist ___ als ihre Schwester.","Анна молодша за свою сестру.","Початкова форма: jung · утвори Komparativ."],
+    ["komparation-komp-jung-kollege","Der neue Kollege ist ___ als unser Chef.","Новий колега молодший за нашого керівника.","Початкова форма: jung · утвори Komparativ."]]},
+  {targetId:"komparation-komp-gross",answer:"größer",explanation:"Односкладовий прикметник groß отримує умлаут o → ö і закінчення -er → größer.",variants:[
+    ["komparation-komp-gross-haus","Mein Haus ist ___ als dein Haus.","Мій будинок більший, ніж твій будинок.","Початкова форма: groß · утвори Komparativ."],
+    ["komparation-komp-gross-wohnung","Meine Wohnung ist ___ als deine.","Моя квартира більша, ніж твоя.","Початкова форма: groß · утвори Komparativ."],
+    ["komparation-komp-gross-stadt","Berlin ist ___ als München.","Берлін більший, ніж Мюнхен.","Початкова форма: groß · утвори Komparativ."]]},
+  {targetId:"komparation-komp-kalt",answer:"kälter",explanation:"Односкладовий прикметник kalt отримує умлаут a → ä і закінчення -er → kälter.",variants:[
+    ["komparation-komp-kalt-februar","Der Februar ist ___ als der Januar.","Лютий холодніший, ніж січень.","Початкова форма: kalt · утвори Komparativ."],
+    ["komparation-komp-kalt-winter","Der Winter ist ___ als der Herbst.","Зима холодніша, ніж осінь.","Початкова форма: kalt · утвори Komparativ."],
+    ["komparation-komp-kalt-heute","Heute ist es ___ als gestern.","Сьогодні холодніше, ніж учора.","Початкова форма: kalt · утвори Komparativ."]]},
+  {targetId:"komparation-komp-teuer",answer:"teurer",explanation:"Прикметник teuer закінчується на -er, тому в Komparativ випадає -e → teurer.",variants:[
+    ["komparation-komp-teuer-handy","Das neue Handy ist ___ als das alte.","Новий телефон дорожчий, ніж старий.","Початкова форма: teuer · утвори Komparativ."],
+    ["komparation-komp-teuer-hotel","Das Luxushotel ist ___ als die Pension.","Люксовий готель дорожчий, ніж пансіон.","Початкова форма: teuer · утвори Komparativ."],
+    ["komparation-komp-teuer-kaffee","Der Kaffee im Café ist ___ als zu Hause.","Кава в кав’ярні дорожча, ніж удома.","Початкова форма: teuer · утвори Komparativ."]]},
+  {targetId:"komparation-komp-dunkel",answer:"dunkler",explanation:"Прикметник dunkel закінчується на -el, тому в Komparativ випадає -e → dunkler.",variants:[
+    ["komparation-komp-dunkel-zimmer","In meinem Zimmer ist es ___ als in deinem.","У моїй кімнаті темніше, ніж у твоїй.","Початкова форма: dunkel · утвори Komparativ."],
+    ["komparation-komp-dunkel-abend","Im Winter wird es ___ als im Sommer.","Узимку стає темніше, ніж улітку.","Початкова форма: dunkel · утвори Komparativ."],
+    ["komparation-komp-dunkel-keller","Im Keller ist es ___ als im Flur.","У підвалі темніше, ніж у коридорі.","Початкова форма: dunkel · утвори Komparativ."]]}
+],"KOMPARATION · KOMPARATIV");
+const komparationSuperlativCards=komparationClozes([
+  {targetId:"komparation-sup-schnell",answer:"am schnellsten",scope:"phrase",explanation:"Регулярний Superlativ із am: am + основа schnell + -sten → am schnellsten.",variants:[
+    ["komparation-sup-schnell-gertrud","Elsa läuft schnell, aber Gertrud läuft ___.","Ельза бігає швидко, але Гертруд бігає найшвидше.","Початкова форма: schnell · утвори Superlativ із am."],
+    ["komparation-sup-schnell-klasse","Wer läuft ___ in deiner Klasse?","Хто бігає найшвидше у твоєму класі?","Початкова форма: schnell · утвори Superlativ із am."],
+    ["komparation-sup-schnell-zug","Mit dem Zug kommt man ___ an.","Потягом прибуваєш найшвидше.","Початкова форма: schnell · утвори Superlativ із am."]]},
+  {targetId:"komparation-sup-schoen",answer:"am schönsten",scope:"phrase",explanation:"Регулярний Superlativ із am: am + основа schön + -sten → am schönsten.",variants:[
+    ["komparation-sup-schoen-herbst","Im Herbst ist es bei uns ___.","Восени в нас найкрасивіше.","Початкова форма: schön · утвори Superlativ із am."],
+    ["komparation-sup-schoen-blume","Diese Blume ist ___ im ganzen Garten.","Ця квітка найкрасивіша в усьому саду.","Початкова форма: schön · утвори Superlativ із am."],
+    ["komparation-sup-schoen-strand","Am Meer ist der Sonnenuntergang ___.","На морі захід сонця найкрасивіший.","Початкова форма: schön · утвори Superlativ із am."]]},
+  {targetId:"komparation-sup-alt",answer:"am ältesten",scope:"phrase",explanation:"Alt отримує умлаут a → ä, а після -t додається -e- перед -sten → am ältesten.",variants:[
+    ["komparation-sup-alt-max","Max ist ___ in der Klasse.","Макс найстарший у класі.","Початкова форма: alt · утвори Superlativ із am."],
+    ["komparation-sup-alt-kirche","Diese Kirche ist ___ in unserer Stadt.","Ця церква найстаріша в нашому місті.","Початкова форма: alt · утвори Superlativ із am."],
+    ["komparation-sup-alt-baum","Die Eiche im Park ist ___.","Дуб у парку найстаріший.","Початкова форма: alt · утвори Superlativ із am."]]},
+  {targetId:"komparation-sup-kalt",answer:"am kältesten",scope:"phrase",explanation:"Kalt отримує умлаут a → ä, а після -t додається -e- перед -sten → am kältesten.",variants:[
+    ["komparation-sup-kalt-winter","Im Winter ist es ___.","Узимку найхолодніше.","Початкова форма: kalt · утвори Superlativ із am."],
+    ["komparation-sup-kalt-januar","In diesem Jahr war es im Januar ___.","Цього року в січні було найхолодніше.","Початкова форма: kalt · утвори Superlativ із am."],
+    ["komparation-sup-kalt-berge","Oben in den Bergen ist es ___.","Угорі в горах найхолодніше.","Початкова форма: kalt · утвори Superlativ із am."]]},
+  {targetId:"komparation-sup-suess",answer:"am süßesten",scope:"phrase",explanation:"Основа süß закінчується на -ß, тому в Superlativ додається -e- → am süßesten.",variants:[
+    ["komparation-sup-suess-birnen","Die roten Äpfel sind süß, aber die Birnen sind ___.","Червоні яблука солодкі, але груші найсолодші.","Початкова форма: süß · утвори Superlativ із am."],
+    ["komparation-sup-suess-erdbeeren","Im Juni sind die Erdbeeren ___.","У червні полуниця найсолодша.","Початкова форма: süß · утвори Superlativ із am."],
+    ["komparation-sup-suess-kuchen","Der Schokoladenkuchen schmeckt ___.","Шоколадний пиріг смакує найсолодше.","Початкова форма: süß · утвори Superlativ із am."]]},
+  {targetId:"komparation-sup-wild",answer:"am wildesten",scope:"phrase",explanation:"Основа wild закінчується на -d, тому в Superlativ додається -e- → am wildesten.",variants:[
+    ["komparation-sup-wild-fluss","Im Frühling ist dieser Fluss ___.","Навесні ця річка найбурхливіша.","Початкова форма: wild · утвори Superlativ із am."],
+    ["komparation-sup-wild-hund","Von allen Welpen ist der kleine Hund ___.","З усіх цуценят маленьке найжвавіше.","Початкова форма: wild · утвори Superlativ із am."],
+    ["komparation-sup-wild-meer","Bei Sturm ist das Meer ___.","Під час шторму море найбурхливіше.","Початкова форма: wild · утвори Superlativ із am."]]},
+  {targetId:"komparation-sup-gross",answer:"am größten",scope:"phrase",explanation:"Виняток: попри -ß наприкінці основи, groß не додає -e- у Superlativ → am größten.",variants:[
+    ["komparation-sup-gross-wohnung","Unsere neue Wohnung ist ___.","Наша нова квартира найбільша.","Початкова форма: groß · утвори Superlativ із am."],
+    ["komparation-sup-gross-zimmer","Das Wohnzimmer ist ___ in diesem Haus.","Вітальня найбільша в цьому будинку.","Початкова форма: groß · утвори Superlativ із am."],
+    ["komparation-sup-gross-hund","Von den drei Hunden ist der Schäferhund ___.","Із трьох собак вівчарка найбільша.","Початкова форма: groß · утвори Superlativ із am."]]}
+],"KOMPARATION · SUPERLATIV");
+const komparationAusnahmenCards=komparationClozes([
+  {targetId:"komparation-ausn-besser",answer:"besser",explanation:"Виняток: Komparativ від gut — besser.",variants:[
+    ["komparation-ausn-besser-film","Der Film war ___ als der letzte.","Фільм був кращим, ніж попередній.","Початкова форма: gut · утвори Komparativ."],
+    ["komparation-ausn-besser-deutsch","Jetzt spreche ich Deutsch ___ als meine Schwester.","Тепер я говорю німецькою краще, ніж моя сестра.","Початкова форма: gut · утвори Komparativ."],
+    ["komparation-ausn-besser-kuchen","Omas Kuchen schmeckt ___ als Mamas Kuchen.","Бабусин пиріг смакує краще, ніж мамин пиріг.","Початкова форма: gut · утвори Komparativ."]]},
+  {targetId:"komparation-ausn-am-besten",answer:"am besten",scope:"phrase",explanation:"Виняток: Superlativ від gut — am besten.",variants:[
+    ["komparation-ausn-besten-restaurant","Dieses Restaurant ist ___ in der Stadt.","Цей ресторан найкращий у місті.","Початкова форма: gut · утвори Superlativ із am."],
+    ["komparation-ausn-besten-schlafen","Im Sommer schlafe ich ___ bei offenem Fenster.","Улітку я найкраще сплю з відчиненим вікном.","Початкова форма: gut · утвори Superlativ із am."],
+    ["komparation-ausn-besten-idee","Deine Idee gefällt mir ___.","Твоя ідея подобається мені найбільше.","Початкова форма: gut · утвори Superlativ із am."]]},
+  {targetId:"komparation-ausn-mehr",answer:"mehr",explanation:"Виняток: Komparativ від viel — mehr.",variants:[
+    ["komparation-ausn-mehr-geld","Mutti hat mir ___ Geld als dir gegeben.","Мама дала мені більше грошей, ніж тобі.","Початкова форма: viel · утвори Komparativ."],
+    ["komparation-ausn-mehr-wissen","Mein Bruder weiß ___ als ich.","Мій брат знає більше, ніж я.","Початкова форма: viel · утвори Komparativ."],
+    ["komparation-ausn-mehr-zeit","Du hast ___ Zeit als ich.","У тебе більше часу, ніж у мене.","Початкова форма: viel · утвори Komparativ."]]},
+  {targetId:"komparation-ausn-am-meisten",answer:"am meisten",scope:"phrase",explanation:"Виняток: Superlativ від viel — am meisten.",variants:[
+    ["komparation-ausn-meisten-schwester","Mein Bruder weiß viel, aber meine Schwester weiß ___.","Мій брат знає багато, але моя сестра знає найбільше.","Початкова форма: viel · утвори Superlativ із am."],
+    ["komparation-ausn-meisten-regen","Im Juli regnet es hier ___.","У липні тут дощить найбільше.","Початкова форма: viel · утвори Superlativ із am."],
+    ["komparation-ausn-meisten-lesen","Anna liest ___ in unserer Gruppe.","Анна читає найбільше в нашій групі.","Початкова форма: viel · утвори Superlativ із am."]]},
+  {targetId:"komparation-ausn-lieber",answer:"lieber",explanation:"Виняток: Komparativ від gern — lieber.",variants:[
+    ["komparation-ausn-lieber-theater","Ins Theater gehen wir ___ als in die Oper.","До театру ми ходимо охочіше, ніж в оперу.","Початкова форма: gern · утвори Komparativ."],
+    ["komparation-ausn-lieber-kaffee","Ich trinke ___ Kaffee als Tee.","Я більше люблю пити каву, ніж чай.","Початкова форма: gern · утвори Komparativ."],
+    ["komparation-ausn-lieber-rad","Am Wochenende fahre ich ___ Rad als Auto.","На вихідних я охочіше їжджу велосипедом, ніж авто.","Початкова форма: gern · утвори Komparativ."]]},
+  {targetId:"komparation-ausn-am-liebsten",answer:"am liebsten",scope:"phrase",explanation:"Виняток: Superlativ від gern — am liebsten.",variants:[
+    ["komparation-ausn-liebsten-kino","Ins Kino gehen wir ___.","У кіно ми ходимо найохочіше.","Початкова форма: gern · утвори Superlativ із am."],
+    ["komparation-ausn-liebsten-meer","Im Urlaub schwimme ich ___ im Meer.","У відпустці я найбільше люблю плавати в морі.","Початкова форма: gern · утвори Superlativ із am."],
+    ["komparation-ausn-liebsten-obst","Zum Frühstück esse ich ___ Obst.","На сніданок я найбільше люблю їсти фрукти.","Початкова форма: gern · утвори Superlativ із am."]]},
+  {targetId:"komparation-ausn-hoeher",answer:"höher",explanation:"Виняток: у Komparativ від hoch випадає c і з’являється умлаут → höher.",variants:[
+    ["komparation-ausn-hoeher-gebaeude","Dieses Gebäude ist ___ als jenes.","Ця будівля вища, ніж та.","Початкова форма: hoch · утвори Komparativ."],
+    ["komparation-ausn-hoeher-berg","Der andere Berg ist ___ als dieser Berg.","Інша гора вища, ніж ця гора.","Початкова форма: hoch · утвори Komparativ."],
+    ["komparation-ausn-hoeher-turm","Der Turm ist ___ als das Rathaus.","Вежа вища, ніж ратуша.","Початкова форма: hoch · утвори Komparativ."]]},
+  {targetId:"komparation-ausn-am-hoechsten",answer:"am höchsten",scope:"phrase",explanation:"Виняток: у Superlativ від hoch повертається ch і додається умлаут → am höchsten.",variants:[
+    ["komparation-ausn-hoechsten-stadt","Dieses Gebäude ist ___ in unserer Stadt.","Ця будівля найвища в нашому місті.","Початкова форма: hoch · утвори Superlativ із am."],
+    ["komparation-ausn-hoechsten-zugspitze","Die Zugspitze ist ___ in Deutschland.","Цугшпітце найвища в Німеччині.","Початкова форма: hoch · утвори Superlativ із am."],
+    ["komparation-ausn-hoechsten-preise","Die Preise sind im Zentrum ___.","Ціни в центрі найвищі.","Початкова форма: hoch · утвори Superlativ із am."]]},
+  {targetId:"komparation-ausn-naeher",answer:"näher",explanation:"Виняток: Komparativ від nah має умлаут a → ä → näher.",variants:[
+    ["komparation-ausn-naeher-bahnhof","Der Bahnhof ist ___ als der Flughafen.","Вокзал ближче, ніж аеропорт.","Початкова форма: nah · утвори Komparativ."],
+    ["komparation-ausn-naeher-markt","Der Supermarkt liegt ___ als die Bäckerei.","Супермаркет розташований ближче, ніж пекарня.","Початкова форма: nah · утвори Komparativ."],
+    ["komparation-ausn-naeher-buero","Mein Büro ist jetzt ___ als früher.","Мій офіс тепер ближче, ніж раніше.","Початкова форма: nah · утвори Komparativ."]]},
+  {targetId:"komparation-ausn-am-naechsten",answer:"am nächsten",scope:"phrase",explanation:"Виняток: у Superlativ від nah з’являється ch і умлаут → am nächsten.",variants:[
+    ["komparation-ausn-naechsten-haltestelle","Diese Haltestelle ist ___.","Ця зупинка найближча.","Початкова форма: nah · утвори Superlativ із am."],
+    ["komparation-ausn-naechsten-park","Der kleine Park liegt ___ zu unserem Haus.","Малий парк розташований найближче до нашого дому.","Початкова форма: nah · утвори Superlativ із am."],
+    ["komparation-ausn-naechsten-apotheke","Die Apotheke an der Ecke ist ___.","Аптека на розі найближча.","Початкова форма: nah · утвори Superlativ із am."]]}
+],"KOMPARATION · AUSNAHMEN");
+const komparationVergleichCards=[
+  ...komparationClozes([
+    {targetId:"komparation-wie",answer:"wie",explanation:"З прикметником у Positiv (so / genauso …) вживаємо сполучник wie.",variants:[
+      ["komparation-wie-gut","Er ist genauso gut ___ du.","Він такий самий добрий, як і ти.","Встав сполучник порівняння для однакової ознаки (Positiv)."],
+      ["komparation-wie-freundlich","Martin ist nicht so freundlich ___ Franz.","Мартін не такий привітний, як Франц.","Встав сполучник порівняння для однакової ознаки (Positiv)."],
+      ["komparation-wie-warm","Heute ist es genauso warm ___ gestern.","Сьогодні так само тепло, як і вчора.","Встав сполучник порівняння для однакової ознаки (Positiv)."]]},
+    {targetId:"komparation-als",answer:"als",explanation:"З прикметником у Komparativ (-er / besser / mehr) вживаємо сполучник als.",variants:[
+      ["komparation-als-schneller","Er läuft schneller ___ du.","Він бігає швидше, ніж ти.","Встав сполучник порівняння для різної ознаки (Komparativ)."],
+      ["komparation-als-freundlicher","Julia ist freundlicher ___ Franz.","Юлія привітніша, ніж Франц.","Встав сполучник порівняння для різної ознаки (Komparativ)."],
+      ["komparation-als-staerker","Der Kaffee im Café ist stärker ___ der Kaffee zu Hause.","Кава в кав’ярні міцніша, ніж кава вдома.","Встав сполучник порівняння для різної ознаки (Komparativ)."]]}
+  ],"KOMPARATION · WIE ODER ALS"),
+  ...komparationClozes([
+    {targetId:"komparation-attr-beste",answer:"beste",explanation:"Атрибутивний Superlativ від gut після die у Nominativ отримує закінчення -e → beste.",variants:[
+      ["komparation-attr-beste-moeglichkeit","Die ___ Möglichkeit ist, auf Verpackungen zu verzichten.","Найкраща можливість — відмовитися від пакування.","Початкова форма: gut · Superlativ перед іменником (die …)."],
+      ["komparation-attr-beste-idee","Das ist die ___ Idee für unser Projekt.","Це найкраща ідея для нашого проєкту.","Початкова форма: gut · Superlativ перед іменником (die …)."],
+      ["komparation-attr-beste-loesung","Die ___ Lösung ist oft ganz einfach.","Найкраще рішення часто зовсім просте.","Початкова форма: gut · Superlativ перед іменником (die …)."]]},
+    {targetId:"komparation-attr-billigste",answer:"billigste",explanation:"Атрибутивний Superlativ після das отримує -st- і закінчення -e → billigste.",variants:[
+      ["komparation-attr-billigste-gemuese","Das ___ Gemüse kommt aus der Region.","Найдешевші овочі походять із регіону.","Початкова форма: billig · Superlativ перед іменником (das …)."],
+      ["komparation-attr-billigste-ticket","Das ___ Ticket kauft man früh online.","Найдешевший квиток купують завчасно онлайн.","Початкова форма: billig · Superlativ перед іменником (das …)."],
+      ["komparation-attr-billigste-obst","Dieses Geschäft hat das ___ Obst im Viertel.","У цьому магазині найдешевші фрукти в районі.","Початкова форма: billig · Superlativ перед іменником (das …)."]]},
+    {targetId:"komparation-attr-bessere",answer:"bessere",explanation:"Атрибутивний Komparativ від gut (besser) після eine в Akkusativ отримує -e → bessere.",variants:[
+      ["komparation-attr-bessere-heizung","Moderne Wohnungen haben eine ___ Heizung als alte Wohnungen.","Сучасні квартири мають краще опалення, ніж старі.","Початкова форма: gut · Komparativ перед іменником (eine …)."],
+      ["komparation-attr-bessere-loesung","Wir suchen eine ___ Lösung für das Problem.","Ми шукаємо краще рішення для цієї проблеми.","Початкова форма: gut · Komparativ перед іменником (eine …)."],
+      ["komparation-attr-bessere-bremse","Dieses Fahrrad hat eine ___ Bremse als mein altes.","Цей велосипед має кращі гальма, ніж мій старий.","Початкова форма: gut · Komparativ перед іменником (eine …)."]]},
+    {targetId:"komparation-attr-aeltere",answer:"Ältere",explanation:"Атрибутивний Komparativ від alt (älter) у множині без артикля в Nominativ отримує -e → ältere.",variants:[
+      ["komparation-attr-aeltere-autos","___ Autos produzieren mehr Emissionen.","Старіші авто виробляють більше викидів.","Початкова форма: alt · Komparativ у множині без артикля."],
+      ["komparation-attr-aeltere-geraete","___ Geräte verbrauchen oft mehr Strom.","Старіші прилади часто споживають більше електроенергії.","Початкова форма: alt · Komparativ у множині без артикля."],
+      ["komparation-attr-aeltere-haeuser","___ Häuser brauchen eine gute Isolierung.","Старіші будинки потребують хорошої ізоляції.","Початкова форма: alt · Komparativ у множині без артикля."]]}
+  ],"KOMPARATION · DEKLINATION")
+];
+const komparationSentenceCards=[
+  {targetId:"komparation-sent-komp-als",explanation:"Порівняння з Komparativ: дієслово на другому місці, після форми на -er стоїть als.",variants:[
+    {id:"komparation-sent-auto",promptText:"Ця автівка швидша, ніж стара.",word:"Dieses Auto ist schneller als das alte.",translation:"Ця автівка швидша, ніж стара.",support:"Використай «dieses Auto», «schnell» і «das alte»; почни з «Dieses Auto».",structure:[mainClause("Dieses Auto","ist","schneller als das alte")]},
+    {id:"komparation-sent-bruder",promptText:"Мій брат молодший, ніж я.",word:"Mein Bruder ist jünger als ich.",translation:"Мій брат молодший, ніж я.",support:"Використай «mein Bruder», «jung» і «ich»; почни з «Mein Bruder».",structure:[mainClause("Mein Bruder","ist","jünger als ich")]},
+    {id:"komparation-sent-kaffee",promptText:"Кава в кав’ярні міцніша, ніж кава вдома.",word:"Der Kaffee im Café ist stärker als der Kaffee zu Hause.",translation:"Кава в кав’ярні міцніша, ніж кава вдома.",support:"Використай «der Kaffee im Café», «stark» і «der Kaffee zu Hause»; почни з «Der Kaffee im Café».",structure:[mainClause("Der Kaffee im Café","ist","stärker als der Kaffee zu Hause")]}]},
+  {targetId:"komparation-sent-zeit-ort",explanation:"Коли обставина місця чи часу стоїть на першому місці, дієслово залишається другим, а підмет es іде після нього.",variants:[
+    {id:"komparation-sent-park",promptText:"У парку спокійніше, ніж у центрі міста.",word:"Im Park ist es ruhiger als im Stadtzentrum.",translation:"У парку спокійніше, ніж у центрі міста.",support:"Використай «im Park», «ruhig» і «im Stadtzentrum»; почни з «Im Park».",structure:[mainClause("Im Park","ist","es ruhiger als im Stadtzentrum")]},
+    {id:"komparation-sent-winter",promptText:"Узимку найхолодніше.",word:"Im Winter ist es am kältesten.",translation:"Узимку найхолодніше.",support:"Використай «im Winter» і «kalt» (Superlativ); почни з «Im Winter».",structure:[mainClause("Im Winter","ist","es am kältesten")]},
+    {id:"komparation-sent-sommer-spanien",promptText:"Улітку в Іспанії тепліше, ніж у Німеччині.",word:"Im Sommer ist es in Spanien wärmer als in Deutschland.",translation:"Улітку в Іспанії тепліше, ніж у Німеччині.",support:"Використай «im Sommer», «in Spanien», «warm» і «in Deutschland»; почни з «Im Sommer».",structure:[mainClause("Im Sommer","ist","es in Spanien wärmer als in Deutschland")]}]},
+  {targetId:"komparation-sent-ausnahmen-verb",explanation:"З дієсловами besser (від gut) і lieber (від gern) стоять у середині речення перед порівнянням із als.",variants:[
+    {id:"komparation-sent-kuchen",promptText:"Пиріг бабусі смакує краще, ніж пиріг мами.",word:"Omas Kuchen schmeckt besser als Mamas Kuchen.",translation:"Пиріг бабусі смакує краще, ніж пиріг мами.",support:"Використай «Omas Kuchen», «schmecken», «gut» і «Mamas Kuchen»; почни з «Omas Kuchen».",structure:[mainClause("Omas Kuchen","schmeckt","besser als Mamas Kuchen")]},
+    {id:"komparation-sent-kaffee-tee",promptText:"Я більше люблю пити каву, ніж чай.",word:"Ich trinke lieber Kaffee als Tee.",translation:"Я більше люблю пити каву, ніж чай.",support:"Використай «trinken», «gern», «Kaffee» і «Tee»; почни з «Ich».",structure:[mainClause("Ich","trinke","lieber Kaffee als Tee")]},
+    {id:"komparation-sent-auto-motorrad",promptText:"Я їжджу краще на автомобілі, ніж на мотоциклі.",word:"Ich fahre besser Auto als Motorrad.",translation:"Я їжджу краще на автомобілі, ніж на мотоциклі.",support:"Використай «fahren», «gut», «Auto» і «Motorrad»; почни з «Ich».",structure:[mainClause("Ich","fahre","besser Auto als Motorrad")]}]},
+  {targetId:"komparation-sent-superlativ",explanation:"Присудковий Superlativ утворюється з am (am nächsten, am höchsten), а Komparativ — з умлаутом і als (länger als).",variants:[
+    {id:"komparation-sent-haltestelle",promptText:"Ця зупинка найближча.",word:"Diese Haltestelle ist am nächsten.",translation:"Ця зупинка найближча.",support:"Використай «diese Haltestelle» і «nah» (Superlativ); почни з «Diese Haltestelle».",structure:[mainClause("Diese Haltestelle","ist","am nächsten")]},
+    {id:"komparation-sent-gebaeude",promptText:"Ця будівля в нашому місті найвища.",word:"Dieses Gebäude ist in unserer Stadt am höchsten.",translation:"Ця будівля в нашому місті найвища.",support:"Використай «dieses Gebäude», «in unserer Stadt» і «hoch» (Superlativ); почни з «Dieses Gebäude».",structure:[mainClause("Dieses Gebäude","ist","in unserer Stadt am höchsten")]},
+    {id:"komparation-sent-tage",promptText:"Дні влітку довші, ніж узимку.",word:"Die Tage im Sommer sind länger als im Winter.",translation:"Дні влітку довші, ніж узимку.",support:"Використай «die Tage im Sommer», «lang» і «im Winter»; почни з «Die Tage im Sommer».",structure:[mainClause("Die Tage im Sommer","sind","länger als im Winter")]}]},
+  {targetId:"komparation-sent-wie",explanation:"Для рівності вживаємо Positiv зі зв’язкою (genau)so … wie без закінчення -er.",variants:[
+    {id:"komparation-sent-wie-gut",promptText:"Він такий самий добрий, як і ти.",word:"Er ist genauso gut wie du.",translation:"Він такий самий добрий, як і ти.",support:"Використай «genauso gut» і «du»; почни з «Er».",structure:[mainClause("Er","ist","genauso gut wie du")]},
+    {id:"komparation-sent-wie-schnell",promptText:"Автобус такий самий швидкий, як трамвай.",word:"Der Bus ist so schnell wie die Straßenbahn.",translation:"Автобус такий самий швидкий, як трамвай.",support:"Використай «der Bus», «so schnell» і «die Straßenbahn»; почни з «Der Bus».",structure:[mainClause("Der Bus","ist","so schnell wie die Straßenbahn")]},
+    {id:"komparation-sent-wie-teuer",promptText:"Готель не такий дорогий, як люксовий готель.",word:"Das Hotel ist nicht so teuer wie das Luxushotel.",translation:"Готель не такий дорогий, як люксовий готель.",support:"Використай «das Hotel», «nicht so teuer» і «das Luxushotel»; почни з «Das Hotel».",structure:[mainClause("Das Hotel","ist","nicht so teuer wie das Luxushotel")]}]},
+  {targetId:"komparation-sent-zweiteilig",explanation:"У складному реченні з aber кожна частина має дієслово на другому місці: перша з Komparativ + als, друга з Superlativ (am …).",variants:[
+    {id:"komparation-sent-elsa-gertrud",promptText:"Ельза бігає швидше, ніж Руді, але Гертруд бігає найшвидше.",word:"Elsa läuft schneller als Rudi, aber Gertrud läuft am schnellsten.",translation:"Ельза бігає швидше, ніж Руді, але Гертруд бігає найшвидше.",support:"Використай «laufen», «schnell», «aber»; почни з «Elsa».",structure:[mainClause("Elsa","läuft","schneller als Rudi"),mainClause("aber Gertrud","läuft","am schnellsten")]},
+    {id:"komparation-sent-anna-maria",promptText:"Анна привітніша, ніж Ліза, але Марія найпривітніша.",word:"Anna ist freundlicher als Lisa, aber Maria ist am freundlichsten.",translation:"Анна привітніша, ніж Ліза, але Марія найпривітніша.",support:"Використай «freundlich» і «aber»; почни з «Anna».",structure:[mainClause("Anna","ist","freundlicher als Lisa"),mainClause("aber Maria","ist","am freundlichsten")]},
+    {id:"komparation-sent-juli-august",promptText:"У липні спекотніше, ніж у червні, але в серпні найспекотніше.",word:"Im Juli ist es heißer als im Juni, aber im August ist es am heißesten.",translation:"У липні спекотніше, ніж у червні, але в серпні найспекотніше.",support:"Використай «im Juli», «im Juni», «im August», «heiß» і «aber»; почни з «Im Juli».",structure:[mainClause("Im Juli","ist","es heißer als im Juni"),mainClause("aber im August","ist","es am heißesten")]}]}
+].flatMap(({targetId,explanation,variants})=>variants.map(({id,promptText,word,translation,support,structure})=>({
+  id,targetId,type:"sentence-build",word,translation,promptText,support,
+  example:word,exampleTranslation:translation,explanation,structure,
+  category:"KOMPARATION · SATZBAU",practiceVariants:false,response:komparationResponse(word,"sentence")
+})));
+const komparationCards=[...komparationKomparativCards,...komparationSuperlativCards,...komparationAusnahmenCards,...komparationVergleichCards,...komparationSentenceCards];
+const komparationStages=[
+  lessonStep("komparation-komparativ-learn","Утворення Komparativ","Вивчіть закінчення -er, умлаут та випадіння -e в основах на -el і -er.",komparationKomparativCards,"learn","Вищий ступінь (Komparativ)","Вивчення"),
+  lessonStep("komparation-komparativ-practice","Практика Komparativ","Утворіть форму Komparativ за початковим прикметником у реченні.",komparationKomparativCards,"input","Вищий ступінь (Komparativ)","Практика"),
+  lessonStep("komparation-superlativ-learn","Утворення Superlativ із am","Порівняйте am … -sten, додаткове -e- після -d/-t/-ß і виняток am größten.",komparationSuperlativCards,"learn","Найвищий ступінь (Superlativ)","Вивчення"),
+  lessonStep("komparation-superlativ-practice","Практика Superlativ із am","Утворіть форму Superlativ із am за початковим прикметником.",komparationSuperlativCards,"input","Найвищий ступінь (Superlativ)","Практика"),
+  lessonStep("komparation-ausnahmen-learn","Винятки: gut, viel, gern, hoch, nah","Запам’ятайте неправильні форми Komparativ і Superlativ у контексті.",komparationAusnahmenCards,"learn","Винятки","Вивчення"),
+  lessonStep("komparation-ausnahmen-practice","Практика винятків","Введіть правильну форму Komparativ або Superlativ для винятків.",komparationAusnahmenCards,"input","Винятки","Практика"),
+  lessonStep("komparation-vergleich-learn","Wie, als і прикметник перед іменником","Порівняйте сполучники wie та als і атрибутивні форми перед іменниками.",komparationVergleichCards,"learn","Порівняння і відмінювання","Вивчення"),
+  lessonStep("komparation-vergleich-practice","Практика wie, als і відмінювання","Вставте wie, als або атрибутивну форму прикметника в контекст.",komparationVergleichCards,"input","Порівняння і відмінювання","Практика"),
+  lessonStep("komparation-sentences-learn","Речення з порівнянням","Розберіть порядок слів у простих і двочастинних порівняльних реченнях.",komparationSentenceCards,"learn","Речення з порівнянням","Вивчення"),
+  lessonStep("komparation-sentences-practice","Побудова речень із порівнянням","Перекладіть повне речення з порівнянням німецькою за підказкою.",komparationSentenceCards,"input","Речення з порівнянням","Практика")
+];
 const deckDefinitions={
   "w-questions":{title:"W-Fragen",label:"W-Fragen",badge:"W",tip:"W-questions always come first in a question, followed by the verb.",guide:{title:"W-Fragen: запитання",intro:"Оберіть питальне слово відповідно до потрібної інформації, а потім побудуйте речення навколо відмінюваного дієслова.",rules:[{detail:"Питальне слово стоїть на першому місці, а відмінюване дієслово — на другому: Wo wohnst du?",visual:{structure:[mainClause("Wo","wohnst","du")]}},{detail:"Підмет зазвичай стоїть після дієслова: Wann kommt ihr? Решта інформації йде далі.",visual:{structure:[mainClause("Wann","kommt","ihr")]}},"Використовуйте wo для місця, wohin для руху до місця, а woher — для місця, звідки хтось прибуває.","На W-Fragen не можна відповісти лише ja або nein: вони потребують конкретної інформації."]},cards,stages:wQuestionStages},
   pronouns:{title:"Personal pronouns",label:"Personal pronouns",badge:"ich",tip:"Use the pronoun that matches the person or people you are talking about.",guide:{title:"Особові займенники",intro:"Німецькі особові займенники показують, хто говорить, до кого звертаються або про кого йдеться.",rules:["ich, du, er/sie/es, wir, ihr, sie відповідають особі або групі в реченні.","Пишіть Sie з великої літери для ввічливого «Ви» в однині або множині; sie означає «вона» або «вони».","Займенник визначає форму дієслова: ich bin, du bist, wir sind.","Оберіть ihr для неформального звертання до кількох людей."]},cards:pronounCards,stages:pronounStages},
@@ -5500,6 +5684,30 @@ const deckDefinitions={
       ]
     },
     cards:praeteritumCards,stages:praeteritumStages
+  },
+  komparation:{
+    title:"Komparation der Adjektive",label:"Komparation",badge:"-er",
+    tip:"Утворюйте Komparativ із -er, Superlativ із am … -sten, а для порівнянь розрізняйте wie (Positiv) та als (Komparativ).",
+    guide:{
+      title:"Ступені порівняння прикметників (Komparation)",
+      intro:"Німецькі прикметники мають три ступені: Positiv (початкова форма), Komparativ (вищий) і Superlativ (найвищий).",
+      rules:[
+        {title:"Komparativ: основа + -er",detail:"Вищий ступінь утворюється за допомогою закінчення -er. Прикметники на -el і -er втрачають -e перед -er.",formula:"schnell → schneller · teuer → teurer · dunkel → dunkler · edel → edler"},
+        {title:"Умлаут в односкладових прикметниках",detail:"Частина односкладових прикметників із голосними a, o, u отримує умлаут у Komparativ і Superlativ.",formula:"alt → älter · jung → jünger · stark → stärker · kalt → kälter · warm → wärmer · lang → länger"},
+        {title:"Superlativ: am … -sten / -esten",detail:"У присудку та як прислівник Superlativ має форму am … -sten. Після -d, -t, -s, -ß, -z (та односкладових на -sch) додається -e-. Виняток: groß → am größten.",formula:"billig → am billigsten · süß → am süßesten · kalt → am kältesten · wild → am wildesten · groß → am größten"},
+        {title:"Винятки (Ausnahmen)",detail:"П’ять поширених слів утворюють Komparativ і Superlativ неправильно — їх треба запам’ятати цілком.",table:{columns:[{label:"Positiv"},{label:"Komparativ"},{label:"Superlativ"}],rows:[
+          {label:"gut",cells:["gut","besser","am besten"]},
+          {label:"viel",cells:["viel","mehr","am meisten"]},
+          {label:"gern",cells:["gern","lieber","am liebsten"]},
+          {label:"hoch",cells:["hoch","höher","am höchsten"]},
+          {label:"nah",cells:["nah","näher","am nächsten"]}
+        ],highlights:[{row:0,column:1},{row:0,column:2},{row:1,column:1},{row:1,column:2},{row:2,column:1},{row:2,column:2},{row:3,column:1},{row:3,column:2},{row:4,column:2}],note:"Виділено форми зі зміненою основою або несподіваним приголосним (höher без c, am nächsten із ch)."}},
+        {title:"Порівняння з wie та als",detail:"Для рівності з Positiv уживають wie (so … wie / genauso … wie). Для нерівності з Komparativ уживають als.",formula:"Er ist genauso gut wie du. · Er läuft schneller als du.",visual:{structure:[mainClause("Er","läuft","schneller als du")]}},
+        {title:"Прикметник перед іменником (Deklination)",detail:"Перед іменником Komparativ і Superlativ отримують звичайні закінчення прикметників. У Superlativ замість am ставлять артикль.",formula:"eine bessere Heizung · ältere Autos · die beste Möglichkeit · das billigste Gemüse"},
+        {title:"Прикметники без ступенів порівняння",detail:"Деякі прикметники позначають абсолютну ознаку й не мають Komparativ чи Superlativ.",formula:"falsch · fertig · einmalig · voll · leer"}
+      ]
+    },
+    cards:komparationCards,stages:komparationStages
   },
   "past-verbs-a2":{title:"Past verb forms · A2",label:"Past verb forms · A2",badge:"A2",tip:"Use Präteritum for modal verbs and common biography facts; retain Perfekt for everyday past events.",guide:pastVerbGuide("A2"),cards:pastVerbA2.cards,stages:pastVerbA2Stages},
   "past-verbs-b1":{title:"Past verb forms · B1",label:"Past verb forms · B1",badge:"B1",tip:"Use the broader Präteritum vocabulary in written narratives and contrast it with Perfekt.",guide:pastVerbGuide("B1"),cards:pastVerbB1.cards,stages:pastVerbB1Stages},

@@ -17,6 +17,7 @@ const lessonCatalog={
   "strong-verbs":{title:"Сильні дієслова",germanTitle:"Starke Verben",outcome:"Правильно утворювати форми сильних дієслів у контексті.",className:"Морфологія"},
   "past-verbs":{title:"Минулий час · A1",germanTitle:"Vergangenheit · A1",outcome:"Уживати Perfekt у повсякденному спілкуванні та впізнавати Präteritum дієслів sein і haben.",className:"Морфологія",level:"A1"},
   "praeteritum-haben-sein":{title:"Минулий час: haben і sein",germanTitle:"Präteritum: haben und sein",outcome:"Утворювати форми Präteritum дієслів haben і sein та розповідати про минулі стани, місця й наявність речей.",className:"Морфологія",level:"A1"},
+  komparation:{title:"Ступені порівняння прикметників",germanTitle:"Komparation der Adjektive",outcome:"Утворювати Komparativ і Superlativ, включно з умлаутом і винятками, та будувати порівняння з wie і als.",className:"Морфологія",level:"A2"},
   "past-verbs-a2":{title:"Минулий час · A2",germanTitle:"Vergangenheit · A2",outcome:"Уживати Präteritum модальних дієслів і поширені форми для розповіді про життя поряд із Perfekt.",className:"Морфологія",level:"A2"},
   "past-verbs-b1":{title:"Минулий час · B1",germanTitle:"Vergangenheit · B1",outcome:"Розрізняти Präteritum і Perfekt у розповідях рівня B1.",className:"Морфологія",level:"B1"},
   perfekt:{title:"Минулий час Perfekt: haben і sein",germanTitle:"Das Perfekt: haben und sein",outcome:"Утворювати Perfekt із правильним haben або sein та Partizip II.",className:"Морфологія"},
@@ -119,7 +120,8 @@ const categoryLabels={
   "GESPRÄCHE":"Розмови","GEFÜHLE":"Почуття","LEBEN":"Життя",
   "TERMINE":"Домовленості","PLANUNG":"Планування","NACHRICHT":"Повідомлення",
   "GESUNDHEIT":"Здоров'я","SYMPTOME":"Симптоми","ARZT":"Лікар","APOTHEKE":"Аптека",
-  "IMPERATIV":"Імператив","SIE":"Sie","DU":"du","IHR":"ihr","SONDERFÄLLE":"Особливі форми","ANREDE":"Звернення"
+  "IMPERATIV":"Імператив","SIE":"Sie","DU":"du","IHR":"ihr","SONDERFÄLLE":"Особливі форми","ANREDE":"Звернення",
+  "KOMPARATION":"Ступені порівняння","KOMPARATIV":"Komparativ","SUPERLATIV":"Superlativ","AUSNAHMEN":"Винятки","WIE ODER ALS":"Wie чи als","DEKLINATION":"Відмінювання"
 };
 function categoryLabel(category){
   return category.split(" · ").map(part=>categoryLabels[part]||part).join(" · ");
