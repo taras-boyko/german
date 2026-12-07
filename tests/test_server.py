@@ -203,11 +203,19 @@ class ServerHttpApiTests(unittest.TestCase):
         self.assertEqual(status, 409)
 
     def test_static_allowlist_serves_app_and_blocks_private_paths(self) -> None:
-        for allowed in ("/", "/index.html", "/styles.css", "/lesson-journey.css"):
+        for allowed in (
+            "/",
+            "/index.html",
+            "/styles.css",
+            "/lesson-journey.css",
+            "/src/main.js",
+            "/src/ui/app.js",
+        ):
             status, _ = self.request("GET", allowed)
             self.assertEqual(status, 200, allowed)
 
         for blocked in (
+            "/app.js",
             "/data/lesson-history.json",
             "/.git/HEAD",
             "/tests/test_server.py",

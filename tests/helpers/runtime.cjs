@@ -3,10 +3,29 @@ const { randomUUID } = require("node:crypto");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
+const { createApp } = require("../../src/ui/app.js");
 
 const ROOT = join(__dirname, "../..");
 const scriptSource = readFileSync(join(ROOT, "script.js"), "utf8");
-const appSource = readFileSync(join(ROOT, "app.js"), "utf8");
+
+let cachedScriptBundle = null;
+function loadScriptBundle() {
+  if (!cachedScriptBundle) {
+    const context = vm.createContext({});
+    vm.runInContext(
+      `${scriptSource}
+      globalThis.__bundle = {
+        deckDefinitions,
+        cardExplanations,
+        frequencyScale,
+        localPrepositionScenes,
+      };`,
+      context
+    );
+    cachedScriptBundle = structuredClone(context.__bundle);
+  }
+  return cachedScriptBundle;
+}
 
 function descendants(element) {
   return (element.children || []).flatMap((child) => [child, ...descendants(child)]);
@@ -27,7 +46,7 @@ function createFakeDom() {
       this.innerHTML = "";
       this.hidden = false;
       this.disabled = false;
-      this.open = false;
+      if (tag === "details") this.open = false;
       this.value = "";
       this.text = "";
       this.style = {
@@ -98,13 +117,16 @@ function createFakeDom() {
       this.listeners[name] = listener;
     }
 
-    focus() {
+    focus(options) {
       activeElement = this;
+      this.focusOptions = options;
     }
 
     select() {}
 
-    scrollIntoView() {}
+    scrollIntoView(options) {
+      this.scrollOptions = options;
+    }
 
     closest(selector) {
       if (selector && selector.startsWith("#")) {
@@ -234,14 +256,17 @@ function createUiRuntime(options = {}) {
     },
   };
 
-  const sandbox = vm.createContext({
+  const bundle = loadScriptBundle();
+  const app = createApp({
+    rawDefinitions: bundle.deckDefinitions,
+    cardExplanations: bundle.cardExplanations,
     document,
-    Element,
-    crypto: { randomUUID },
-    console,
     window: windowObj,
+    Element,
     localStorage: localStore,
     sessionStorage: sessionStore,
+    crypto: { randomUUID },
+    console,
     requestAnimationFrame: (callback) => callback(),
     matchMedia: () => ({ matches: true }),
     fetch:
@@ -250,117 +275,13 @@ function createUiRuntime(options = {}) {
         requests.push({ url, ...opts });
         return { ok: true, status: 204, json: async () => ({}) };
       }),
+    bindListeners,
+    autoStart: false,
   });
 
-  vm.runInContext(scriptSource, sandbox);
-
-  const cutPoint = bindListeners
-    ? appSource.lastIndexOf("\nresumeInitialSession();")
-    : appSource.indexOf('$("bookmark").addEventListener');
-  assert.ok(cutPoint > 0, "Expected bootstrap/listener boundary in app.js");
-
-  const stubs = [
-    stubLessonPath ? "renderLessonPath=()=>{};" : "",
-    stubCorrection ? "renderCorrection=()=>{};" : "",
-    stubPageTitle ? "updatePageTitle=()=>{};" : "",
-  ].join("\n");
-
-  vm.runInContext(
-    `${appSource.slice(0, cutPoint)}
-    ${stubs}
-    globalThis.runtime = {
-      definitions: deckDefinitions,
-      deckDefinitions,
-      lessonCatalog,
-      lessonClasses,
-      lessonClassGlyphs,
-      categoryLabels,
-      cardExplanations,
-      frequencyScale,
-      scenes: localPrepositionScenes,
-      samplePass,
-      variantsForStage,
-      answerMatches,
-      normalizeAnswer,
-      tokenizeAnswer,
-      renderCorrection,
-      lessonState,
-      lessonCoverage,
-      coveragePercent,
-      courseCoverage,
-      canResume,
-      normalizeState,
-      mergeState,
-      lessonStatus,
-      persistState,
-      restoreState,
-      scheduleSync,
-      renderLibrary,
-      renderLessonPath,
-      render,
-      showCompletion,
-      closeCompletion,
-      sceneArt,
-      genderLabels,
-      standaloneOccurrence,
-      slashRuns,
-      ruleVisualKinds,
-      feedbackExample,
-      translationKey,
-      contextVariant,
-      startStageAttempt,
-      suspendActiveSession,
-      suspendedEntry,
-      sessionHasProgress,
-      resume() {
-        resumeInitialSession();
-        restorePendingCompletion();
-      },
-      show(card) {
-        deck = [card];
-        index = 0;
-        verificationMode = true;
-        verified = false;
-        answerRevealed = false;
-        render();
-      },
-      renderCard(targetLessonId, stageIndex, card, status = "") {
-        activeDeckId = targetLessonId;
-        activeStageIndex = stageIndex;
-        deck = [card];
-        index = 0;
-        verificationMode = activeStage().mode === "input";
-        verified = status === "correct";
-        answerRevealed = status === "revealed" || status === "wrong";
-        render();
-      },
-      setSyncReady(value) {
-        syncReady = Boolean(value);
-      },
-      get state() {
-        return learningState;
-      },
-      set state(value) {
-        learningState = value;
-      },
-      get card() {
-        return deck[index];
-      },
-      get index() {
-        return index;
-      },
-      get celebrating() {
-        return celebrating;
-      },
-      get compatibilityError() {
-        return compatibilityError;
-      },
-    };
-  })();`,
-    sandbox
-  );
-
-  const app = sandbox.runtime;
+  app.scenes = bundle.localPrepositionScenes;
+  app.frequencyScale = bundle.frequencyScale;
+  app.cardExplanations = bundle.cardExplanations;
 
   function key(pressedKey, target = document.getElementById("verification-input"), extra = {}) {
     let defaultPrevented = false;
@@ -418,15 +339,12 @@ function createUiRuntime(options = {}) {
 }
 
 function loadRawDeckDefinitions() {
-  const ctx = vm.createContext({});
-  vm.runInContext(scriptSource, ctx);
-  return JSON.parse(vm.runInContext("JSON.stringify(deckDefinitions)", ctx));
+  return loadScriptBundle().deckDefinitions;
 }
 
 module.exports = {
   ROOT,
-  scriptSource,
-  appSource,
+  loadScriptBundle,
   descendants,
   createFakeDom,
   createStorage,

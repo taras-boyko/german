@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {test}=require("node:test");
-const {appSource:source,createUiRuntime,descendants}=require("./helpers/runtime.cjs");
+const {createUiRuntime,descendants}=require("./helpers/runtime.cjs");
 
 const genders=["masculine","neuter","feminine","plural"];
 const articles={masculine:"der",neuter:"das",feminine:"die",plural:"die"};
@@ -1082,18 +1082,11 @@ test("rule illustrations show in the guide and wait for Check when they would re
   assert.ok(concealed>0,"some illustrations wait for Check");
 });
 
-test("the shared visual renderer has no lesson-specific branches",()=>{
-  const names=["answerVisualsShown","sceneArt","sceneMarkup","renderCardScene","formSegments","formNodes","nounEntries","nounEntryNodes","nounPhrase","nounLineShown","headwordNoun","genderDot",
-    "renderNounGender","grammarTable","endingLabel","renderCardParadigm","auxiliaryList","renderCardAuxiliary","structureSentence","renderCardStructure","frequencyScaleNode","renderCardFrequency","clockReading","clockPoint","clockLine","clockFace","renderCardClock","pictureImage","renderCardPicture","renderCardVisuals",
-    "ruleVisualTexts","ruleVisualItem","germanSpan","ruleVisual","renderDeckGuide","renderStudyHeadword","exampleFocus","textSpan","renderExample","practiceSupport"];
-  for(const name of names){
-    const start=source.indexOf(`function ${name}(`);
-    assert.ok(start>=0,name);
-    const end=source.indexOf("\nfunction ",start+1);
-    const body=source.slice(start,end);
-    assert.doesNotMatch(body,/activeDeckId|deckDefinitions|local-prepositions|possessive/,name);
-  }
-  assert.doesNotMatch(source,/locationScene|renderLocationIllustration/);
+test("the shared visual renderer module is structurally isolated from lessons and session state",()=>{
+  const visualsSource=readFileSync(join(__dirname,"../src/ui/visuals.js"),"utf8");
+  const imports=[...visualsSource.matchAll(/from\s+["']([^"']+)["']/g)].map(match=>match[1]);
+  assert.deepEqual(imports.sort(),["../catalog.js","../evaluation.js"]);
+  assert.doesNotMatch(visualsSource,/activeDeckId|deckDefinitions|local-prepositions|possessive-cases|indefinite-articles|locationScene|renderLocationIllustration/);
 });
 
 test("long headwords and prompts expose their longest unbreakable run",()=>{

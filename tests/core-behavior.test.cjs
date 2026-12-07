@@ -183,3 +183,34 @@ test("celebration dialog traps Tab focus and closes on Escape", () => {
   assert.equal(ui.app.celebrating, false);
   assert.equal(modal.hidden, true);
 });
+
+test("session controller enforces explicit study, prompt, wrong, and correct card phases", () => {
+  const { CARD_PHASES, phaseFromSessionStatus } = require("../src/session.js");
+  assert.equal(phaseFromSessionStatus(false, ""), CARD_PHASES.STUDY);
+  assert.equal(phaseFromSessionStatus(true, ""), CARD_PHASES.PROMPT);
+  assert.equal(phaseFromSessionStatus(true, "correct"), CARD_PHASES.CORRECT);
+  assert.equal(phaseFromSessionStatus(true, "wrong"), CARD_PHASES.WRONG);
+
+  const ui = createUiRuntime({ lessonId: "indefinite-articles" });
+  ui.open(0);
+  assert.equal(ui.app.phase, CARD_PHASES.STUDY);
+
+  ui.open(1);
+  assert.equal(ui.app.phase, CARD_PHASES.PROMPT);
+  const firstAnswer = ui.app.card.response.accepted[0];
+
+  ui.answer("totally-wrong-answer");
+  assert.equal(ui.app.phase, CARD_PHASES.WRONG);
+
+  ui.document.getElementById("continue-button").click();
+  assert.equal(ui.app.phase, CARD_PHASES.PROMPT);
+
+  const secondAnswer = ui.app.card.response.accepted[0];
+  ui.answer(secondAnswer);
+  assert.equal(ui.app.phase, CARD_PHASES.CORRECT);
+
+  ui.document.getElementById("previous-button").click();
+  assert.equal(ui.app.phase, CARD_PHASES.WRONG);
+  assert.equal(ui.app.card.response.accepted[0], firstAnswer);
+});
+

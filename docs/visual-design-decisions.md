@@ -102,7 +102,7 @@ until Check when it would give the answer away (recalling `der Bahnhof` from
 `вокзал`).
 **Data:** `noun: { article, word, gender, exampleWord, plural?, givenInPractice? }`,
 built with `nounMeta()` in `script.js`.
-**Switching:** renderer-only (`renderNounGender`, `renderStudyHeadword` in `app.js`
+**Switching:** renderer-only (`renderNounGender`, `renderStudyHeadword` in `src/ui/visuals.js`
 and their CSS).
 
 ## 2. Stem + ending split
@@ -538,7 +538,7 @@ repeated on the card because the group heading shows it. The old per-lesson colo
 and text badges (`mein`, `Alltag`, `Bahn` …) are gone; the longer badges overflowed
 their tile on phones. Glyphs are hidden from screen readers; each group is labelled
 by its heading.
-**Data:** each lesson's `className` in the lesson catalog (`app.js`). The ordered
+**Data:** each lesson's `className` in the lesson catalog (`src/catalog.js`). The ordered
 `lessonClasses` list gives each class its glyph and summary. Lessons inside a group
 keep the course order. A lesson with an unknown class gets its own group after the
 four, without a glyph.

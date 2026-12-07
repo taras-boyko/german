@@ -1,12 +1,8 @@
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
 
-const context=vm.createContext({});
-vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-const lesson=JSON.parse(vm.runInContext('JSON.stringify(deckDefinitions["reflexive-pronouns"])',context));
+const lesson=loadRawDeckDefinitions()["reflexive-pronouns"];
 const forms={
   accusative:{ich:"mich",du:"dich",er:"sich",she:"sich",es:"sich",wir:"uns",ihr:"euch",they:"sich",formal:"sich"},
   dative:{ich:"mir",du:"dir",er:"sich",she:"sich",es:"sich",wir:"uns",ihr:"euch",they:"sich",formal:"sich"}
@@ -14,21 +10,8 @@ const forms={
 const personKeys=Object.keys(forms.accusative);
 
 function sharedRuntime(){
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const runtime=vm.createContext({localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),runtime);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0,"shared runtime event bindings must be present");
-  vm.runInContext(`${source.slice(0,bindings)}
-    globalThis.runtime={
-      lesson:deckDefinitions["reflexive-pronouns"],
-      lessonCatalog,categoryLabels,
-      samplePass,variantsForStage,answerMatches,lessonState,canResume,
-      get state(){return learningState}
-    };
-  })();`,runtime);
-  return runtime.runtime;
+  const {app}=createUiRuntime({bindListeners:false});
+  return Object.assign(app,{lesson:app.deckDefinitions["reflexive-pronouns"]});
 }
 
 test("every person and case has three explicit clozes with the correct reflexive form",()=>{

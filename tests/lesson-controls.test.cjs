@@ -2,7 +2,7 @@ const assert=require("node:assert/strict");
 const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime}=require("./helpers/runtime.cjs");
 
 const css=readFileSync(join(__dirname,"../lesson-journey.css"),"utf8");
 
@@ -31,47 +31,8 @@ test("filled lesson controls keep contrasting text on hover without styling disa
 });
 
 function navigationRuntime(){
-  const elements=new Map();
-  function element(){
-    return {
-      children:[],attributes:{},hidden:false,textContent:"",value:"",
-      style:{setProperty:()=>{}},classList:{toggle:()=>{}},
-      append(...children){this.children.push(...children)},
-      replaceChildren(...children){this.children=children},
-      setAttribute(name,value){this.attributes[name]=value},
-      addEventListener(name,listener){this[name]=listener},
-      scrollIntoView(options){this.scrollOptions=options},
-      focus(options){this.focusOptions=options}
-    };
-  }
-  const document={
-    createElement:element,
-    getElementById(id){
-      if(!elements.has(id))elements.set(id,element());
-      return elements.get(id);
-    }
-  };
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const context=vm.createContext({document,localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0);
-  const inputBinding=source.slice(source.indexOf('$("verification-input").addEventListener("input"'),source.indexOf('$("check-button").addEventListener'));
-  const planBinding=source.slice(source.indexOf('$("lesson-plan-link").addEventListener'),source.indexOf('$("lesson-library").addEventListener'));
-  vm.runInContext(`${source.slice(0,bindings)}
-    ${inputBinding}
-    ${planBinding}
-    selectStage=stageIndex=>{activeStageIndex=stageIndex;renderLessonPath()};
-    globalThis.runtime={
-      definitions:deckDefinitions,lessonChapters,lessonState,
-      startStageAttempt,suspendActiveSession,suspendedEntry,sessionHasProgress,
-      open(lessonId,stageIndex=0){activeDeckId=lessonId;activeStageIndex=stageIndex;renderLessonPath()},
-      get activeStageIndex(){return activeStageIndex},
-      get state(){return learningState}
-    };
-  })();`,context);
-  return {elements,context};
+  const {app,elements}=createUiRuntime();
+  return {elements,context:{runtime:app}};
 }
 
 test("every lesson shows all chapter switches in the bottom plan and compact current context",()=>{
@@ -131,7 +92,7 @@ test("bottom switches can open practice in either chapter directly",()=>{
 
 test("lesson plan stays open below the card without duplicate top navigation",()=>{
   const html=readFileSync(join(__dirname,"../index.html"),"utf8");
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
+  const source=readFileSync(join(__dirname,"../src/ui/app.js"),"utf8");
   assert.match(html,/<section class="lesson-outline" id="lesson-outline" aria-labelledby="lesson-outline-title">/);
   assert.match(html,/id="lesson-outline-title" tabindex="-1"/);
   assert.ok(html.indexOf('id="lesson-outline"')>html.indexOf('id="study-actions"'));
@@ -160,7 +121,7 @@ test("unsubmitted practice drafts survive switching and clearing a draft does no
   app.startStageAttempt();
   const order=[...app.state.activeSession.order],field=elements.get("verification-input");
   field.value="unsubmitted answer";
-  field.input({target:field});
+  field.listeners.input({target:field});
   assert.equal(app.state.activeSession.cardInputs["0"],"unsubmitted answer");
   assert.ok(app.sessionHasProgress(app.state.activeSession));
   app.suspendActiveSession(lessonId,learn);
@@ -169,7 +130,7 @@ test("unsubmitted practice drafts survive switching and clearing a draft does no
   assert.deepEqual([...app.state.activeSession.order],order);
   assert.equal(app.state.activeSession.cardInputs["0"],"unsubmitted answer");
   field.value="";
-  field.input({target:field});
+  field.listeners.input({target:field});
   assert.equal(app.state.activeSession.cardInputs["0"],undefined);
   assert.equal(app.sessionHasProgress(app.state.activeSession),false);
   assert.equal(elements.get("check-button").disabled,true);

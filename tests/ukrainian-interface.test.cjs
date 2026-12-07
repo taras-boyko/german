@@ -3,25 +3,10 @@ const {createHash}=require("node:crypto");
 const {readFileSync}=require("node:fs");
 const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime}=require("./helpers/runtime.cjs");
 
 function runtime(){
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const context=vm.createContext({localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0);
-  vm.runInContext(`${source.slice(0,bindings)}
-    globalThis.runtime={
-      definitions:deckDefinitions,counted,pluralForm,categoryLabel,inputCopy,
-      feedbackExample,feedbackExplanation,feedbackOutcome,variantsForStage,
-      normalizeState,canResume,lessonStatus,lessonState,cardExplanations,mergeState,
-      suspendActiveSession,takeSuspendedSession,suspendedEntry,lessonHasOpenAttempt,recommendedStageIndex,
-      get state(){return learningState}
-    };
-  })();`,context);
-  return context.runtime;
+  return createUiRuntime({bindListeners:false}).app;
 }
 
 const ukrainian=/[а-яіїєґ]/iu;

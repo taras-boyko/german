@@ -1,21 +1,9 @@
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime}=require("./helpers/runtime.cjs");
 
 function runtime(){
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const context=vm.createContext({localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0);
-  vm.runInContext(`${source.slice(0,bindings)}
-    globalThis.app={deckDefinitions,lessonCatalog,variantsForStage,samplePass,answerMatches,
-      lessonState,lessonCoverage,normalizeState,canResume,get state(){return learningState}};
-  })();`,context);
-  return context.app;
+  return createUiRuntime({bindListeners:false}).app;
 }
 
 test("the six present-tense forms have three clear, correct examples each",()=>{

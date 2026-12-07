@@ -20,7 +20,7 @@ HISTORY_PATH = ROOT / "data" / "lesson-history.json"
 MAX_HISTORY_BYTES = 1_000_000
 RECENT_VARIANT_LIMIT = 1000
 ALLOWED_STATIC_FILES = frozenset(
-    {"/", "/index.html", "/styles.css", "/lesson-journey.css", "/script.js", "/app.js"}
+    {"/", "/index.html", "/styles.css", "/lesson-journey.css", "/script.js"}
 )
 ALLOWED_STATIC_PREFIXES = ("/src/", "/assets/")
 

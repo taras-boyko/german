@@ -1,32 +1,16 @@
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime,loadRawDeckDefinitions}=require("./helpers/runtime.cjs");
 
-const context=vm.createContext({});
-vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-const lesson=JSON.parse(vm.runInContext('JSON.stringify(deckDefinitions["personal-pronoun-cases"])',context));
+const lesson=loadRawDeckDefinitions()["personal-pronoun-cases"];
 const forms={
   accusative:{ich:"mich",du:"dich",er:"ihn",she:"sie",es:"es",wir:"uns",ihr:"euch",they:"sie",formal:"Sie"},
   dative:{ich:"mir",du:"dir",er:"ihm",she:"ihr",es:"ihm",wir:"uns",ihr:"euch",they:"ihnen",formal:"Ihnen"}
 };
 
 function sharedRuntime(){
-  const storage=()=>({getItem:()=>null,setItem:()=>{}});
-  const runtime=vm.createContext({localStorage:storage(),sessionStorage:storage()});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),runtime);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0,"shared runtime event bindings must be present");
-  vm.runInContext(`${source.slice(0,bindings)}
-    globalThis.runtime={
-      lesson:deckDefinitions["personal-pronoun-cases"],
-      samplePass,variantsForStage,answerMatches,lessonState,canResume,
-      get state(){return learningState}
-    };
-  })();`,runtime);
-  return runtime.runtime;
+  const {app}=createUiRuntime({bindListeners:false});
+  return Object.assign(app,{lesson:app.deckDefinitions["personal-pronoun-cases"]});
 }
 
 test("every pronoun and case has nine explicit variants and the correct form",()=>{

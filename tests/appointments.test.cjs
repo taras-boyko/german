@@ -1,24 +1,9 @@
 const assert=require("node:assert/strict");
-const {readFileSync}=require("node:fs");
-const {join}=require("node:path");
 const {test}=require("node:test");
-const vm=require("node:vm");
+const {createUiRuntime}=require("./helpers/runtime.cjs");
 
 function runtime(){
-  const saved=new Map();
-  const storage=values=>({getItem:key=>values.get(key)||null,setItem:(key,value)=>values.set(key,value)});
-  const context=vm.createContext({localStorage:storage(saved),sessionStorage:storage(new Map()),console});
-  vm.runInContext(readFileSync(join(__dirname,"../script.js"),"utf8"),context);
-  const source=readFileSync(join(__dirname,"../app.js"),"utf8");
-  const bindings=source.indexOf('$("bookmark").addEventListener');
-  assert.ok(bindings>0);
-  vm.runInContext(`${source.slice(0,bindings)}
-    globalThis.runtime={deckDefinitions,lessonCatalog,lessonState,lessonCoverage,coverageRemainingNote,
-      completedStageWithNewTargets,recommendedStageIndex,reviewStage,actionLabel,stageIsComplete,
-      samplePass,variantsForStage,answerMatches,backfillLegacyTargets,canResume,
-      get state(){return learningState}};
-  })();`,context);
-  return {app:context.runtime,saved};
+  return createUiRuntime({bindListeners:false});
 }
 
 test("appointment chapters cover the annotated expressions with explicit, varied cards",()=>{
