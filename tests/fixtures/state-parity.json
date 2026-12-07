@@ -1,0 +1,236 @@
+{
+  "recentVariantsOver100": {
+    "current": {
+      "version": 5,
+      "lessons": {},
+      "recentVariants": {
+        "indefinite-mixed-practice": ["v001", "v002", "v003"]
+      }
+    },
+    "incomingCount": 189,
+    "sequenceId": "indefinite-mixed-practice",
+    "expectedCount": 189
+  },
+  "timezoneTimestamps": {
+    "current": {
+      "version": 5,
+      "lessons": {
+        "w-questions": {
+          "completedLearn": ["w-learn"],
+          "masteredPractice": [],
+          "learnedTargets": {},
+          "masteredTargets": {},
+          "attempts": 1,
+          "firstAttempts": 1,
+          "firstAttemptCorrect": 1,
+          "lastPracticedAt": "2026-04-01T11:00:00Z",
+          "dueAt": "2026-04-02T11:00:00Z"
+        }
+      },
+      "activeSession": {
+        "lessonId": "w-questions",
+        "sequenceId": "w-learn",
+        "mode": "learn",
+        "order": ["c1"],
+        "index": 0,
+        "updatedAt": "2026-04-01T11:00:00Z"
+      },
+      "activeSessionUpdatedAt": "2026-04-01T11:00:00Z",
+      "suspendedSessions": {
+        "w-questions::w-practice": {
+          "session": null,
+          "updatedAt": "2026-04-01T11:00:00Z"
+        }
+      }
+    },
+    "incomingOlderWithPlusOffset": {
+      "version": 5,
+      "lessons": {
+        "w-questions": {
+          "completedLearn": ["w-learn"],
+          "masteredPractice": [],
+          "learnedTargets": {},
+          "masteredTargets": {},
+          "attempts": 1,
+          "firstAttempts": 1,
+          "firstAttemptCorrect": 1,
+          "lastPracticedAt": "2026-04-01T12:00:00+02:00",
+          "dueAt": "2026-04-02T12:00:00+02:00"
+        }
+      },
+      "activeSession": {
+        "lessonId": "w-questions",
+        "sequenceId": "w-old",
+        "mode": "learn",
+        "order": ["c0"],
+        "index": 0,
+        "updatedAt": "2026-04-01T12:00:00+02:00"
+      },
+      "activeSessionUpdatedAt": "2026-04-01T12:00:00+02:00",
+      "suspendedSessions": {
+        "w-questions::w-practice": {
+          "session": {
+            "lessonId": "w-questions",
+            "sequenceId": "w-practice",
+            "mode": "practice",
+            "order": ["c2"],
+            "index": 0
+          },
+          "updatedAt": "2026-04-01T12:00:00+02:00"
+        }
+      }
+    },
+    "expected": {
+      "lastPracticedAt": "2026-04-01T11:00:00Z",
+      "activeSequenceId": "w-learn",
+      "suspendedSessionIsNull": true
+    }
+  },
+  "deviceContributionsMerge": {
+    "current": {
+      "version": 5,
+      "lessons": {
+        "w-questions": {
+          "completedLearn": ["s1"],
+          "masteredPractice": [],
+          "learnedTargets": {"s1": ["t1"]},
+          "masteredTargets": {},
+          "attempts": 5,
+          "firstAttempts": 4,
+          "firstAttemptCorrect": 3,
+          "lastPracticedAt": "2026-04-01T10:00:00Z",
+          "dueAt": null
+        }
+      },
+      "activityByDate": {
+        "2026-04-01": {"attempts": 5, "mastered": 1}
+      },
+      "baseline": {
+        "lessons": {
+          "w-questions": {"attempts": 2, "firstAttempts": 2, "firstAttemptCorrect": 1}
+        },
+        "activityByDate": {
+          "2026-04-01": {"attempts": 2, "mastered": 0}
+        }
+      },
+      "deviceContributions": {
+        "device-a": {
+          "lessons": {
+            "w-questions": {"attempts": 3, "firstAttempts": 2, "firstAttemptCorrect": 2}
+          },
+          "activityByDate": {
+            "2026-04-01": {"attempts": 3, "mastered": 1}
+          }
+        }
+      }
+    },
+    "incoming": {
+      "version": 5,
+      "lessons": {
+        "w-questions": {
+          "completedLearn": ["s1", "s2"],
+          "masteredPractice": ["p1"],
+          "learnedTargets": {"s1": ["t1", "t2"]},
+          "masteredTargets": {"p1": ["t1"]},
+          "attempts": 6,
+          "firstAttempts": 5,
+          "firstAttemptCorrect": 4,
+          "lastPracticedAt": "2026-04-02T10:00:00Z",
+          "dueAt": "2026-04-03T10:00:00Z"
+        }
+      },
+      "activityByDate": {
+        "2026-04-01": {"attempts": 2, "mastered": 0},
+        "2026-04-02": {"attempts": 4, "mastered": 2}
+      },
+      "baseline": {
+        "lessons": {
+          "w-questions": {"attempts": 2, "firstAttempts": 2, "firstAttemptCorrect": 1}
+        },
+        "activityByDate": {
+          "2026-04-01": {"attempts": 2, "mastered": 0}
+        }
+      },
+      "deviceContributions": {
+        "device-b": {
+          "lessons": {
+            "w-questions": {"attempts": 4, "firstAttempts": 3, "firstAttemptCorrect": 3}
+          },
+          "activityByDate": {
+            "2026-04-02": {"attempts": 4, "mastered": 2}
+          }
+        }
+      }
+    },
+    "expected": {
+      "attempts": 9,
+      "firstAttempts": 7,
+      "firstAttemptCorrect": 6,
+      "completedLearn": ["s1", "s2"],
+      "masteredPractice": ["p1"],
+      "learnedTargetsS1": ["t1", "t2"],
+      "day1Attempts": 5,
+      "day2Attempts": 4,
+      "day2Mastered": 2
+    }
+  },
+  "pendingCompletionReconciliation": {
+    "current": {
+      "version": 5,
+      "lessons": {},
+      "pendingCompletions": {
+        "c-old": {
+          "id": "c-old",
+          "lessonId": "w-questions",
+          "sequenceId": "w-learn",
+          "completedAt": "2026-04-01T10:00:00Z"
+        },
+        "c-new": {
+          "id": "c-new",
+          "lessonId": "w-questions",
+          "sequenceId": "w-practice",
+          "completedAt": "2026-04-01T12:00:00Z"
+        }
+      },
+      "resolvedCompletions": {}
+    },
+    "incoming": {
+      "version": 5,
+      "lessons": {},
+      "pendingCompletions": {},
+      "resolvedCompletions": {
+        "c-new": "2026-04-01T12:05:00Z"
+      }
+    },
+    "expectedPendingId": "c-old",
+    "expectedUpdatedAt": "2026-04-01T12:05:00Z"
+  },
+  "versionTwoMigration": {
+    "input": {
+      "version": 2,
+      "lessons": {
+        "w-questions": {
+          "attempts": 10,
+          "correct": 12,
+          "lastPracticed": "2026-03-01T08:00:00Z"
+        }
+      },
+      "completedStages": {
+        "w-questions": ["w-learn"]
+      },
+      "activity": {
+        "days": {
+          "2026-03-01": 10
+        }
+      }
+    },
+    "expected": {
+      "version": 5,
+      "attempts": 10,
+      "firstAttempts": 10,
+      "firstAttemptCorrect": 10,
+      "completedLearn": ["w-learn"],
+      "dayAttempts": 10
+    }
+  }
+}

@@ -443,7 +443,7 @@ function reconcilePendingCompletions(state){
   const timestamps=[
     ...Object.values(state.pendingCompletions).map(completion=>completion.completedAt),
     ...Object.values(state.resolvedCompletions)
-  ].filter(Boolean).sort();
+  ].filter(Boolean).sort((a,b)=>Date.parse(a)-Date.parse(b));
   state.pendingCompletionUpdatedAt=timestamps.at(-1)||null;
 }
 
@@ -670,11 +670,9 @@ let activeDeckId="w-questions";
 let activeStageIndex=0;
 let deck=[];
 let index=0;
-let completed=0;
 let verificationMode=false;
 let verified=false;
 let answerRevealed=false;
-let practiceInputStarted=false;
 let celebrating=false;
 let completionPrimaryAction=()=>{};
 let completionSecondaryAction=()=>{};
@@ -682,7 +680,6 @@ let completionSecondaryAction=()=>{};
 function activeDefinition(){return deckDefinitions[activeDeckId]}
 function activeStage(){return activeDefinition().stages[activeStageIndex]}
 function stageTargetIds(stage){return stage.cards.map(card=>card.targetId)}
-function stageProgress(stage){return progressTargets(activeDeckId,stage)}
 function stageIsComplete(lessonId,stage){
   const lesson=lessonState(lessonId);
   const completed=stage.mode==="input"?lesson.masteredPractice:lesson.completedLearn;
@@ -795,12 +792,10 @@ function restoreSession(){
   const session=learningState.activeSession,cards=allCardsById(activeStage());
   deck=session.order.map((id,position)=>({...cards.get(id),retry:session.retryPositions?.includes(position)}));
   index=Math.min(Number(session.index)||0,deck.length-1);
-  completed=Math.min(index,deck.length);
   verificationMode=session.mode==="practice";
   const currentStatus=session.cardStatus?.[String(index)];
   verified=currentStatus==="correct";
   answerRevealed=currentStatus==="wrong";
-  practiceInputStarted=false;
 }
 
 function createSession(){
@@ -808,11 +803,9 @@ function createSession(){
   discardSuspendedSession(activeDeckId,stage.id);
   deck=samplePass(activeDeckId,stage);
   index=0;
-  completed=0;
   verificationMode=stage.mode==="input";
   verified=false;
   answerRevealed=false;
-  practiceInputStarted=false;
   learningState.activeSession={
     lessonId:activeDeckId,
     sequenceId:stage.id,
@@ -934,7 +927,6 @@ function reconcileRuntimeState(){
   else{
     deck=[];
     index=0;
-    completed=0;
     verificationMode=false;
     verified=false;
     answerRevealed=false;
@@ -1944,11 +1936,9 @@ function next(){
   if(!verificationMode)markTarget(stage,card.targetId);
   if(index===deck.length-1){completePass();return}
   index+=1;
-  completed=index;
   const destinationStatus=learningState.activeSession?.cardStatus?.[String(index)];
   verified=destinationStatus==="correct";
   answerRevealed=destinationStatus==="wrong";
-  practiceInputStarted=false;
   $("verification-feedback").textContent="";
   $("verification-feedback").className="verification-feedback";
   persistPosition();
@@ -1978,7 +1968,6 @@ function completePass(){
       }
     });
     index+=1;
-    completed=index;
     verified=false;
     answerRevealed=false;
     $("verification-feedback").textContent="";
@@ -2290,7 +2279,6 @@ function restorePendingCompletion(){
 
 $("bookmark").addEventListener("click",event=>{event.stopPropagation();const saved=event.currentTarget.classList.toggle("saved");event.currentTarget.textContent=saved?"♥":"♡";event.currentTarget.setAttribute("aria-pressed",String(saved))});
 $("verification-input").addEventListener("input",event=>{
-  if(verificationMode&&!practiceInputStarted&&event.target.value.trim())practiceInputStarted=true;
   $("check-button").disabled=verificationMode&&!verified&&!answerRevealed&&!normalizeAnswer(event.target.value);
   if(verificationMode&&!verified&&!answerRevealed&&learningState.activeSession){
     const session=learningState.activeSession;

@@ -5,17 +5,84 @@ from __future__ import annotations
 
 import argparse
 import copy
+from datetime import datetime, timezone
 import json
+import posixpath
 import threading
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import unquote, urlparse
 
 
 ROOT = Path(__file__).resolve().parent
 HISTORY_PATH = ROOT / "data" / "lesson-history.json"
 MAX_HISTORY_BYTES = 1_000_000
+RECENT_VARIANT_LIMIT = 1000
+ALLOWED_STATIC_FILES = frozenset(
+    {"/", "/index.html", "/styles.css", "/lesson-journey.css", "/script.js", "/app.js"}
+)
+ALLOWED_STATIC_PREFIXES = ("/src/", "/assets/")
+
+
+def parse_timestamp(value: object) -> float | None:
+    if not isinstance(value, str) or not value:
+        return None
+    normalized = value[:-1] + "+00:00" if value.endswith("Z") else value
+    try:
+        parsed = datetime.fromisoformat(normalized)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.timestamp()
+
+
+def is_newer_timestamp(incoming: object, current: object) -> bool:
+    if not isinstance(incoming, str) or not incoming:
+        return False
+    if not isinstance(current, str) or not current:
+        return True
+    incoming_ts = parse_timestamp(incoming)
+    current_ts = parse_timestamp(current)
+    if incoming_ts is not None and current_ts is not None:
+        return incoming_ts > current_ts
+    return incoming > current
+
+
+def is_at_least_timestamp(first: object, second: object) -> bool:
+    if not isinstance(first, str) or not first:
+        return False
+    if not isinstance(second, str) or not second:
+        return True
+    first_ts = parse_timestamp(first)
+    second_ts = parse_timestamp(second)
+    if first_ts is not None and second_ts is not None:
+        return first_ts >= second_ts
+    return first >= second
+
+
+def timestamp_sort_key(value: object) -> tuple[int, float, str]:
+    text = str(value or "")
+    parsed = parse_timestamp(text)
+    if parsed is not None:
+        return (1, parsed, text)
+    return (0, 0.0, text)
+
+
+def is_allowed_static_path(raw_path: str) -> bool:
+    decoded = unquote(raw_path)
+    if "\x00" in decoded or "\\" in decoded or not decoded.startswith("/"):
+        return False
+    segments = [segment for segment in decoded.split("/") if segment]
+    if any(segment in (".", "..") or segment.startswith(".") for segment in segments):
+        return False
+    normalized = posixpath.normpath(decoded)
+    if decoded.endswith("/") and normalized != "/":
+        normalized += "/"
+    if normalized in ALLOWED_STATIC_FILES:
+        return True
+    return any(normalized.startswith(prefix) for prefix in ALLOWED_STATIC_PREFIXES)
 
 
 class UnsupportedHistoryVersion(ValueError):
@@ -257,16 +324,21 @@ def reconcile_pending_completions(
     pending: dict[str, dict[str, object]], resolved: dict[str, str]
 ) -> tuple[dict[str, object] | None, str | None]:
     for completion_id, completion in list(pending.items()):
-        if resolved.get(completion_id, "") >= str(completion.get("completedAt") or ""):
+        if is_at_least_timestamp(
+            resolved.get(completion_id), completion.get("completedAt")
+        ):
             del pending[completion_id]
     current = max(
-        pending.values(), key=lambda completion: str(completion["completedAt"]), default=None
+        pending.values(),
+        key=lambda completion: timestamp_sort_key(completion["completedAt"]),
+        default=None,
     )
     timestamps = [
         *[str(completion["completedAt"]) for completion in pending.values()],
         *resolved.values(),
     ]
-    return current, max(timestamps, default=None)
+    latest = max(timestamps, key=timestamp_sort_key, default=None)
+    return current, latest
 
 
 def contribution(value: object) -> dict[str, int]:
@@ -393,8 +465,8 @@ def merge_history(current: dict[str, object], incoming: dict[str, object]) -> di
                 lesson[field][sequence_id] = merge_string_lists(
                     lesson[field].get(sequence_id, []), targets
                 )
-        if str(incoming_lesson.get("lastPracticedAt") or "") > str(
-            lesson.get("lastPracticedAt") or ""
+        if is_newer_timestamp(
+            incoming_lesson.get("lastPracticedAt"), lesson.get("lastPracticedAt")
         ):
             lesson["lastPracticedAt"] = incoming_lesson["lastPracticedAt"]
             lesson["dueAt"] = incoming_lesson["dueAt"]
@@ -433,19 +505,23 @@ def merge_history(current: dict[str, object], incoming: dict[str, object]) -> di
     for sequence_id, variants in incoming["recentVariants"].items():
         merged["recentVariants"][sequence_id] = merge_string_lists(
             merged["recentVariants"].get(sequence_id, []), variants
-        )[-100:]
+        )[-RECENT_VARIANT_LIMIT:]
     for sequence_id, last_pass in incoming["lastPasses"].items():
         current = merged["lastPasses"].get(sequence_id)
-        if current is None or str(last_pass["updatedAt"]) > str(current["updatedAt"]):
+        if current is None or is_newer_timestamp(
+            last_pass["updatedAt"], current["updatedAt"]
+        ):
             merged["lastPasses"][sequence_id] = copy.deepcopy(last_pass)
-    if str(incoming.get("activeSessionUpdatedAt") or "") > str(
-        merged.get("activeSessionUpdatedAt") or ""
+    if is_newer_timestamp(
+        incoming.get("activeSessionUpdatedAt"), merged.get("activeSessionUpdatedAt")
     ):
         merged["activeSession"] = incoming["activeSession"]
         merged["activeSessionUpdatedAt"] = incoming["activeSessionUpdatedAt"]
     for key, entry in incoming["suspendedSessions"].items():
         current = merged["suspendedSessions"].get(key)
-        if current is None or str(entry["updatedAt"]) > str(current["updatedAt"]):
+        if current is None or is_newer_timestamp(
+            entry["updatedAt"], current["updatedAt"]
+        ):
             merged["suspendedSessions"][key] = copy.deepcopy(entry)
     active = merged.get("activeSession")
     if isinstance(active, dict):
@@ -457,14 +533,16 @@ def merge_history(current: dict[str, object], incoming: dict[str, object]) -> di
             }
     for completion_id, completion in incoming["pendingCompletions"].items():
         current = merged["pendingCompletions"].get(completion_id)
-        if current is None or str(completion["completedAt"]) > str(
-            current["completedAt"]
+        if current is None or is_newer_timestamp(
+            completion["completedAt"], current["completedAt"]
         ):
             merged["pendingCompletions"][completion_id] = copy.deepcopy(completion)
     for completion_id, resolved_at in incoming["resolvedCompletions"].items():
-        merged["resolvedCompletions"][completion_id] = max(
-            resolved_at, merged["resolvedCompletions"].get(completion_id, "")
-        )
+        current_resolved = merged["resolvedCompletions"].get(completion_id)
+        if current_resolved is None or is_newer_timestamp(
+            resolved_at, current_resolved
+        ):
+            merged["resolvedCompletions"][completion_id] = resolved_at
     (
         merged["pendingCompletion"],
         merged["pendingCompletionUpdatedAt"],
@@ -536,36 +614,49 @@ def migrate_version_two(value: dict[str, object]) -> dict[str, object]:
     return history
 
 
-def load_history() -> tuple[dict[str, object], bool]:
-    if not HISTORY_PATH.exists():
+def load_history(history_path: Path = HISTORY_PATH) -> tuple[dict[str, object], bool]:
+    if not history_path.exists():
         return empty_history(), True
     try:
-        raw_history = json.loads(HISTORY_PATH.read_text(encoding="utf-8"))
+        raw_history = json.loads(history_path.read_text(encoding="utf-8"))
         return normalize_history(raw_history), True
     except UnsupportedHistoryVersion as error:
         print(f"History is read-only until the app is updated: {error}")
         return raw_history, False
     except (OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"Could not load {HISTORY_PATH}: {error}")
+        print(f"Could not load {history_path}: {error}")
         return empty_history(), True
 
 
-def save_history(history: dict[str, object]) -> None:
-    HISTORY_PATH.parent.mkdir(parents=True, exist_ok=True)
-    temporary_path = HISTORY_PATH.with_suffix(".tmp")
+def save_history(history: dict[str, object], history_path: Path = HISTORY_PATH) -> None:
+    history_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_path = history_path.with_suffix(".tmp")
     temporary_path.write_text(
         json.dumps(history, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
     )
-    temporary_path.replace(HISTORY_PATH)
+    temporary_path.replace(history_path)
 
 
 class LessonServer(ThreadingHTTPServer):
     lesson_history: dict[str, object]
     history_lock: threading.Lock
     history_writable: bool
+    history_path: Path
+    static_root: Path
+    quiet: bool
 
 
 class LessonRequestHandler(SimpleHTTPRequestHandler):
+    def __init__(self, *args: object, **kwargs: object) -> None:
+        server = args[2] if len(args) >= 3 else kwargs.get("server")
+        directory = str(getattr(server, "static_root", ROOT))
+        super().__init__(*args, directory=directory, **kwargs)
+
+    def log_message(self, format: str, *args: object) -> None:
+        if getattr(self.server, "quiet", False):
+            return
+        super().log_message(format, *args)
+
     def send_json(self, status: HTTPStatus, payload: dict[str, object]) -> None:
         body = json.dumps(payload).encode("utf-8")
         self.send_response(status)
@@ -575,10 +666,21 @@ class LessonRequestHandler(SimpleHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self) -> None:
-        if urlparse(self.path).path == "/api/lesson-history":
+        path = urlparse(self.path).path
+        if path == "/api/lesson-history":
             self.send_json(HTTPStatus.OK, self.server.lesson_history)
             return
+        if not is_allowed_static_path(path):
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
         super().do_GET()
+
+    def do_HEAD(self) -> None:
+        path = urlparse(self.path).path
+        if not is_allowed_static_path(path):
+            self.send_error(HTTPStatus.NOT_FOUND)
+            return
+        super().do_HEAD()
 
     def do_PUT(self) -> None:
         if urlparse(self.path).path != "/api/lesson-history":
@@ -613,7 +715,7 @@ class LessonRequestHandler(SimpleHTTPRequestHandler):
         with self.server.history_lock:
             history = merge_history(self.server.lesson_history, history)
             try:
-                save_history(history)
+                save_history(history, self.server.history_path)
             except OSError as error:
                 self.send_error(HTTPStatus.INTERNAL_SERVER_ERROR, str(error))
                 return
@@ -622,15 +724,29 @@ class LessonRequestHandler(SimpleHTTPRequestHandler):
         self.end_headers()
 
 
+def create_server(
+    bind: str = "127.0.0.1",
+    port: int = 4173,
+    history_path: Path = HISTORY_PATH,
+    static_root: Path = ROOT,
+    quiet: bool = False,
+) -> LessonServer:
+    server = LessonServer((bind, port), LessonRequestHandler)
+    server.history_lock = threading.Lock()
+    server.history_path = Path(history_path)
+    server.static_root = Path(static_root)
+    server.quiet = quiet
+    server.lesson_history, server.history_writable = load_history(server.history_path)
+    return server
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", default=4173, type=int)
     arguments = parser.parse_args()
 
-    server = LessonServer((arguments.bind, arguments.port), LessonRequestHandler)
-    server.history_lock = threading.Lock()
-    server.lesson_history, server.history_writable = load_history()
+    server = create_server(arguments.bind, arguments.port)
     print(f"Listening on port {arguments.port} at http://{arguments.bind}:{arguments.port}")
     server.serve_forever()
 
